@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+:root {
+  --papel: #f8f5ec; --tinta: #222e29; --secundario: #54605a; --linha: #d6d2c7; --peca: #e8e4d8;
+  --certa: #53b88b; --foco: #166345; --erro: #a6323b; --sobre-certa: #121416; --sobre-foco: #f8f5ec;
+  color-scheme: light;
+}
+[data-tema="ardosia"] {
+  --papel: #293548; --tinta: #f4f5f6; --secundario: #c1cbda; --linha: #526178; --peca: #404f64;
+  --foco: #8cddb6; --erro: #ffa2a2; --sobre-foco: #121416;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-papel: var(--papel);
+  --color-tinta: var(--tinta);
+  --color-secundario: var(--secundario);
+  --color-linha: var(--linha);
+  --color-peca: var(--peca);
+  --color-certa: var(--certa);
+  --color-foco: var(--foco);
+  --color-erro: var(--erro);
+  --color-sobre-certa: var(--sobre-certa);
+  --color-sobre-foco: var(--sobre-foco);
+  --font-sans: var(--font-manrope);
+}
+/* Telas baixas usam a versão compacta. */
+@custom-variant baixa (@media (max-height: 699.9px));
+
+/* Lado da peça do tabuleiro. */
+:root { --lado: 52px; }
+@media (min-width: 768px) and (min-height: 800px) { :root { --lado: 64px; } }
+@media (max-height: 599.9px) { :root { --lado: 40px; } }
+@media (max-width: 389.9px) { .seis-letras { --lado: 40px; } }
+
+@layer base {
+  body { @apply bg-papel font-sans text-base text-tinta antialiased; letter-spacing: -0.01em; }
+  button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  :focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
+}
+
+.titulo { letter-spacing: -0.04em; }
+
+.piscar { animation: piscar 1.1s steps(1) infinite; }
+@keyframes piscar { 50% { opacity: 0; } }
+
+dialog { transition: opacity 160ms ease-in, translate 160ms ease-in, display 160ms allow-discrete, overlay 160ms allow-discrete; opacity: 0; translate: 0 24px; }
+dialog[open] { transition-duration: 240ms; transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1); opacity: 1; translate: 0 0; }
+@starting-style { dialog[open] { opacity: 0; translate: 0 24px; } }
+dialog::backdrop { background: rgb(18 20 22 / 0.56); }
+
+[data-reduzir="sim"] :is(dialog, .piscar) { transition: none; animation: none; }
+@media (prefers-reduced-motion: reduce) { dialog, .piscar { transition: none; animation: none; } }

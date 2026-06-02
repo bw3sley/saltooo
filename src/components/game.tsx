@@ -2,25 +2,22 @@
 import { CalendarDays, ChartColumn, Check, CircleAlert, CircleQuestionMark, Settings, Undo2, WifiOff, type LucideIcon } from "lucide-react";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { textoParaCompartilhar } from "@/lib/compartilhar";
-import { dataDeBrasilia } from "@/lib/dia";
-import { caminhoAtual, criarDicionario, normalizar, type Desafio, type Dicionario } from "@/lib/jogo";
-import { useJogo } from "@/lib/store";
-import { Ajuda, Caminho, Configuracoes, Estatisticas } from "./Modais";
-import { Concluido, Vitoria } from "./Resultado";
-import { Tabuleiro, tempoDeRevelar } from "./Tabuleiro";
-import { Teclado } from "./Teclado";
-import { Botao, BotaoIcone, Logo } from "./ui";
+import { buscarDesafio, buscarPalavras } from "@/http/game";
+import { textoParaCompartilhar } from "@/utils/share";
+import { dataDeBrasilia } from "@/utils/date";
+import { caminhoAtual, criarDicionario, normalizar, type Desafio, type Dicionario } from "@/utils/game";
+import { useJogo } from "@/stores/game-store";
+import { Ajuda, Caminho, Configuracoes, Estatisticas } from "./dialogs";
+import { Concluido, Vitoria } from "./result";
+import { Tabuleiro, tempoDeRevelar } from "./board";
+import { Teclado } from "./keyboard";
+import { Botao } from "@/components/ui/button";
+import { BotaoIcone } from "@/components/ui/icon-button";
+import { Logo } from "./logo";
 
 type Janela = "ajuda" | "estatisticas" | "configuracoes" | "caminho" | null;
 type Situacao = "carregando" | "pronto" | "falha" | "offline";
 type Aviso = { icone: LucideIcon; texto: string; erro?: boolean };
-
-const buscar = async (url: string) => {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`${url}: ${r.status}`);
-  return r;
-};
 
 export function Jogo() {
   const { partida, digitadas, aoVivo, tema, reduzir, digitar, apagar, desfazer } = useJogo();
@@ -34,10 +31,10 @@ export function Jogo() {
   const carregar = useCallback(async () => {
     const jogo = useJogo.getState;
     try {
-      dicionario.current ??= criarDicionario(await (await buscar("/palavras.txt")).text());
+      dicionario.current ??= criarDicionario(await buscarPalavras());
       let desafio: Desafio;
       try {
-        desafio = await (await buscar("/api/desafio")).json();
+        desafio = await buscarDesafio();
       } catch (e) {
         // Sem servidor, a partida salva de hoje continua valendo.
         const salvo = jogo().partida?.desafio;

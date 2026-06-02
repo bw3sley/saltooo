@@ -1,4 +1,4 @@
-import { desafioDoDia } from "@/lib/desafioDoDia";
+import { desafioDoDia } from "@/utils/daily-challenge";
 
 export const dynamic = "force-dynamic";
 

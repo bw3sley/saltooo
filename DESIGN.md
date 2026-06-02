@@ -51,6 +51,10 @@ Usar texto #121416 sobre peças bloqueadas em ambos os temas. Alternar entre os 
 - Mostrar o mínimo de turnos só após a vitória. Compartilhar a evolução dos bloqueios, os turnos e o mínimo, sem revelar palavras intermediárias. Compactar repetições em partidas longas.
 - Animar seleção, digitação, confirmação, bloqueio, erro, desfazer e vitória. Diferenciar a vitória perfeita e respeitar a preferência de movimento reduzido.
 
+### Tamanho das peças
+
+O lado padrão é 52 px. A partir de 768 px de largura e 800 px de altura, passa a 64 px.
+
 ### Telas pequenas
 
 - A versão compacta entra quando a área visível tem menos de 700 px de altura. Cabeçalho e teclas passam a 48 px. As peças continuam em 52 px e só passam a 40 px quando a altura fica abaixo de 600 px.
@@ -61,7 +65,7 @@ Usar texto #121416 sobre peças bloqueadas em ambos os temas. Alternar entre os 
 
 ### Entregas no Paper
 
-Começar pelo sistema visual e pela identidade. Explorar três propostas para a tela principal e escolher uma antes de expandir os demais estados. Desenhar as versões de celular e computador quando aplicável.
+A página 02 · Telas reúne as versões para celular e computador. A página 03 · Drafts guarda as alternativas.
 
 | Tela | Ação principal |
 | --- | --- |
@@ -77,7 +81,7 @@ Começar pelo sistema visual e pela identidade. Explorar três propostas para a 
 
 ## Components
 
-Os componentes ficam na página 01 · Fundamentos do Paper, em uma prancha por tema. Todos têm a opção `dark` para a Ardósia. No código, ficam em `src/components`, com os tokens em `src/app/globals.css`.
+A tabela usa os nomes das peças do Paper, em 01 · Fundamentos. No código, os controles compartilhados ficam em `src/components/ui/` e os componentes do jogo em `src/components/`. O atributo `data-tema="ardosia"` altera os tokens de `src/app/globals.css` para toda a interface.
 
 | Componente | Uso |
 | --- | --- |
@@ -102,7 +106,7 @@ Os componentes ficam na página 01 · Fundamentos do Paper, em uma prancha por t
 
 ## Decisions log
 
-- 2026-12-27 — Jogo implementado em Next.js. O lote inicial tem 40 desafios em `src/data/desafios.ts`, com o mínimo calculado. O dicionário vem do fserb/pt-br (MIT). “Pongo” ficou de fora para manter LONGE → PERTO em 6 turnos.
+- 2026-12-27 — Jogo implementado em Next.js. O lote inicial tem 40 desafios em `src/constants/challenges.ts`, com o mínimo calculado. O dicionário vem do fserb/pt-br (MIT). “Pongo” ficou de fora para manter LONGE → PERTO em 6 turnos.
 - 2026-12-27 — O modal Meu caminho foi criado direto no código e ainda não existe no Paper.
 - 2026-12-27 — Versão compacta desenhada em 02 · Telas para 320 × 568 e 1366 × 640, com um caso de 6 letras. Aguarda revisão.
 - 2026-12-27 — Estado de erro refeito. A letra atual ganhou peso, a pedido. As telas de primeiro acesso, vitória, vitória perfeita, estatísticas, configurações e desafio concluído foram desenhadas em 02 · Telas e aguardam revisão.
@@ -110,7 +114,7 @@ Os componentes ficam na página 01 · Fundamentos do Paper, em uma prancha por t
 - 2026-12-27 — O jogo passa a se chamar Salto. Arco e Pilar saem da disputa.
 - 2026-12-27 — B3 aprovada. As letras verdes descem prontas. Teclado refeito com teclas maiores.
 - 2026-12-27 — A pedido, a partida passa a seguir o gesto do Termo, digitar, Enter e pintar de verde. Desenhada como B3 em 03 · Drafts.
-- 2026-12-27 — Capa criada em 00 · Capa. Ela mostra o caminho LONGE → MONGE → MONTE → PONTE → PONTO → PORTO → PERTO, usado também nos exemplos. O mínimo de 6 turnos é ilustrativo até a validação com o dicionário.
+- 2026-12-27 — Capa criada em 00 · Capa. Ela mostra o caminho LONGE → MONGE → MONTE → PONTE → PONTO → PORTO → PERTO, usado também nos exemplos. Os testes confirmam o mínimo de 6 turnos com o dicionário atual.
 - 2026-12-27 — Escolhida a B · Foco. A versão B2 · Travessia, em revisão, troca os rótulos Agora e Destino pela frase do desafio e por colunas ligadas.
 - 2026-12-27 — O logotipo só com texto foi recusado. O cadeado saiu das letras verdes.
 - 2026-12-27 — Três propostas da tela principal em 03 · Drafts. A · Escada (recomendada), B · Foco e C · Rodas.

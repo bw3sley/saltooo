@@ -1,13 +1,13 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
-import { desafios } from "@/data/desafios";
-import { evolucao, textoParaCompartilhar } from "./compartilhar";
-import { dataDeBrasilia, faltaParaVirar, relogio } from "./dia";
-import { desafioDoDia } from "./desafioDoDia";
-import { avaliacao, criarDicionario, menorCaminho, montarLinha, normalizar, validar, type Desafio } from "./jogo";
-import { palavraAtual, useJogo } from "./store";
+import { desafios } from "@/constants/challenges";
+import { evolucao, textoParaCompartilhar } from "./share";
+import { dataDeBrasilia, faltaParaVirar, relogio } from "./date";
+import { desafioDoDia } from "./daily-challenge";
+import { avaliacao, criarDicionario, menorCaminho, montarLinha, normalizar, validar, type Desafio } from "./game";
+import { palavraAtual, useJogo } from "@/stores/game-store";
 
-const dicionario = criarDicionario(readFileSync("public/palavras.txt", "utf8"));
+const dicionario = criarDicionario(readFileSync("public/words.txt", "utf8"));
 const desafio: Desafio = { numero: 1, data: "2026-12-27", origem: "LONGE", destino: "PERTO", minimo: 6 };
 
 describe("regras", () => {

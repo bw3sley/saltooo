@@ -1,9 +1,10 @@
 "use client";
 import { Check, Undo2 } from "lucide-react";
-import type { Desafio, Jogada } from "@/lib/jogo";
-import { useJogo, type Tema } from "@/lib/store";
-import { Palavra } from "./Tabuleiro";
-import { Botao, Modal } from "./ui";
+import type { Desafio, Jogada } from "@/utils/game";
+import { useJogo, type Tema } from "@/stores/game-store";
+import { Palavra } from "./board";
+import { Botao } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 
 type Props = { aberto: boolean; aoFechar: () => void };
 

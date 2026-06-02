@@ -4,7 +4,7 @@ import { immer } from "zustand/middleware/immer";
 import {
   caminhoAtual, letrasLivres, letrasTrocadas, validar,
   type Desafio, type Dicionario, type Jogada, type Resultado,
-} from "./jogo";
+} from "@/utils/game";
 
 export type Motivo = Extract<Resultado, { ok: false }>["motivo"];
 export type Tema = "marfim" | "ardosia";

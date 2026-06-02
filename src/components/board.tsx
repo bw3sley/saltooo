@@ -2,8 +2,8 @@
 import { Undo2 } from "lucide-react";
 import { motion } from "motion/react";
 import { useLayoutEffect, useRef } from "react";
-import { montarLinha, normalizar, travas, type Desafio, type Jogada } from "@/lib/jogo";
-import { palavraAtual, useJogo, type Motivo } from "@/lib/store";
+import { montarLinha, normalizar, travas, type Desafio, type Jogada } from "@/utils/game";
+import { palavraAtual, useJogo, type Motivo } from "@/stores/game-store";
 
 const PASSO = 0.1;
 const GIRO = 0.36;

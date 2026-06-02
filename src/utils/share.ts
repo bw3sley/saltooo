@@ -1,4 +1,4 @@
-import { travas, type Desafio, type Jogada } from "./jogo";
+import { travas, type Desafio, type Jogada } from "./game";
 
 /** Um quadro por palavra, do começo ao fim. Em partidas longas, repetições seguidas viram uma linha. */
 export const evolucao = (desafio: Desafio, jogadas: readonly Jogada[], limite = 10) => {

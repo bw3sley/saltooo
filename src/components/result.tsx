@@ -2,11 +2,11 @@
 import { Share2 } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useState } from "react";
-import { evolucao } from "@/lib/compartilhar";
-import { faltaParaVirar, relogio, tempoCurto } from "@/lib/dia";
-import { avaliacao, type Desafio, type Jogada } from "@/lib/jogo";
-import { Palavra } from "./Tabuleiro";
-import { Botao } from "./ui";
+import { evolucao } from "@/utils/share";
+import { faltaParaVirar, relogio, tempoCurto } from "@/utils/date";
+import { avaliacao, type Desafio, type Jogada } from "@/utils/game";
+import { Palavra } from "./board";
+import { Botao } from "@/components/ui/button";
 
 type Props = { desafio: Desafio; jogadas: Jogada[]; compartilhar: () => void; aoVirar: () => void };
 

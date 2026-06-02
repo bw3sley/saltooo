@@ -1,4 +1,4 @@
-import { Jogo } from "@/components/Jogo";
+import { Jogo } from "@/components/game";
 
 export default function Pagina() {
   return <Jogo />;

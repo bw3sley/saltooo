@@ -1,6 +1,6 @@
-import { desafios, INICIO } from "@/data/desafios";
-import { dataDeBrasilia, diasEntre } from "./dia";
-import type { Desafio } from "./jogo";
+import { desafios, INICIO } from "@/constants/challenges";
+import { dataDeBrasilia, diasEntre } from "./date";
+import type { Desafio } from "./game";
 
 /** Depois do último desafio, a lista recomeça. */
 export const desafioDoDia = (agora: Date): Desafio => {

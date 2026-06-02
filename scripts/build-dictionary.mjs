@@ -1,5 +1,5 @@
-// Gera public/palavras.txt a partir de https://github.com/fserb/pt-br (MIT).
-// Uso: node scripts/dicionario.mjs <pasta com lexico, conjugacoes e icf>
+// Gera public/words.txt a partir de https://github.com/fserb/pt-br (MIT).
+// Uso: node scripts/build-dictionary.mjs <pasta com lexico, conjugacoes e icf>
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -35,6 +35,6 @@ for (const p of aceitas) {
 // Fora: palavra obscura que encurtaria LONGE → PERTO e tornaria o mínimo injusto.
 grafia.delete("pongo");
 const lista = [...grafia.values()].sort();
-writeFileSync("public/palavras.txt", lista.join("\n") + "\n");
+writeFileSync("public/words.txt", lista.join("\n") + "\n");
 if (process.argv[3]) writeFileSync(process.argv[3], JSON.stringify(Object.fromEntries(lista.map((p) => [semAcento(p), peso(p)]))));
 console.log(`${lista.length} palavras`);

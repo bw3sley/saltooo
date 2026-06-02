@@ -1,40 +1,40 @@
-// Gera public/words.txt a partir de https://github.com/fserb/pt-br (MIT).
-// Uso: node scripts/build-dictionary.mjs <pasta com lexico, conjugacoes e icf>
+// Build public/words.txt from https://github.com/fserb/pt-br (MIT).
+// Usage: node scripts/build-dictionary.mjs <folder containing lexico, conjugacoes and icf>
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const pasta = process.argv[2];
-if (!pasta) throw new Error("Informe a pasta com lexico, conjugacoes e icf.");
-const ler = (nome) => readFileSync(join(pasta, nome), "utf8").split(/\r?\n/).filter(Boolean);
-const semAcento = (p) => p.normalize("NFD").replace(/\p{M}/gu, "");
-const serve = (p) => /^\p{Ll}+$/u.test(p) && /^[a-z]{4,6}$/.test(semAcento(p));
+const folder = process.argv[2];
+if (!folder) throw new Error("Provide the folder containing lexico, conjugacoes and icf.");
+const readLines = (name) => readFileSync(join(folder, name), "utf8").split(/\r?\n/).filter(Boolean);
+const stripAccents = (p) => p.normalize("NFD").replace(/\p{M}/gu, "");
+const isValid = (p) => /^\p{Ll}+$/u.test(p) && /^[a-z]{4,6}$/.test(stripAccents(p));
 
-const lexico = new Set(ler("lexico"));
-const raridade = new Map(ler("icf").map((l) => {
+const lexicon = new Set(readLines("lexico"));
+const rarity = new Map(readLines("icf").map((l) => {
   const i = l.lastIndexOf(",");
   return [l.slice(0, i), Number(l.slice(i + 1))];
 }));
 
-// O léxico só traz a forma básica. Plurais e femininos entram se também aparecem no corpus.
+// Include plurals and feminine forms only when the corpus supports them.
 const bases = (p) => [
   [/s$/, ""], [/es$/, ""], [/a$/, "o"], [/as$/, "o"], [/a$/, ""], [/as$/, ""], [/ns$/, "m"], [/ões$/, "ão"],
   [/ães$/, "ão"], [/ais$/, "al"], [/éis$/, "el"], [/óis$/, "ol"], [/is$/, "il"], [/uis$/, "ul"], [/ã$/, "ão"], [/ãs$/, "ão"],
-].filter(([fim]) => fim.test(p)).map(([fim, troca]) => p.replace(fim, troca));
+].filter(([end]) => end.test(p)).map(([end, replacement]) => p.replace(end, replacement));
 
-const aceitas = new Set([...lexico, ...ler("conjugacoes")].filter(serve));
-for (const p of raridade.keys()) if (serve(p) && bases(p).some((b) => lexico.has(b))) aceitas.add(p);
+const accepted = new Set([...lexicon, ...readLines("conjugacoes")].filter(isValid));
+for (const p of rarity.keys()) if (isValid(p) && bases(p).some((b) => lexicon.has(b))) accepted.add(p);
 
-// Grafias que só mudam no acento viram uma entrada. Fica a mais comum.
-const grafia = new Map();
-const peso = (p) => raridade.get(p) ?? 99;
-for (const p of aceitas) {
-  const chave = semAcento(p);
-  const atual = grafia.get(chave);
-  if (!atual || peso(p) < peso(atual)) grafia.set(chave, p);
+// Keep the most common spelling for each unaccented key.
+const spelling = new Map();
+const weight = (p) => rarity.get(p) ?? 99;
+for (const p of accepted) {
+  const key = stripAccents(p);
+  const current = spelling.get(key);
+  if (!current || weight(p) < weight(current)) spelling.set(key, p);
 }
-// Fora: palavra obscura que encurtaria LONGE → PERTO e tornaria o mínimo injusto.
-grafia.delete("pongo");
-const lista = [...grafia.values()].sort();
-writeFileSync("public/words.txt", lista.join("\n") + "\n");
-if (process.argv[3]) writeFileSync(process.argv[3], JSON.stringify(Object.fromEntries(lista.map((p) => [semAcento(p), peso(p)]))));
-console.log(`${lista.length} palavras`);
+// Exclude a rare word that would unfairly shorten LONGE → PERTO.
+spelling.delete("pongo");
+const list = [...spelling.values()].sort();
+writeFileSync("public/words.txt", list.join("\n") + "\n");
+if (process.argv[3]) writeFileSync(process.argv[3], JSON.stringify(Object.fromEntries(list.map((p) => [stripAccents(p), weight(p)]))));
+console.log(`${list.length} words`);

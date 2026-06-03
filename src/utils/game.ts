@@ -1,85 +1,79 @@
-export type Dicionario = ReadonlyMap<string, string>;
-export type Desafio = { numero: number; data: string; origem: string; destino: string; minimo: number };
-export type Jogada = { palavra: string; desfeita?: boolean };
+export type Dictionary = ReadonlyMap<string, string>;
+export type Challenge = { number: number; date: string; source: string; target: string; minimum: number };
+export type Move = { word: string; undo?: boolean };
 
-export const normalizar = (texto: string) =>
-  texto.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase();
+export const normalizeWord = (text: string) =>
+  text.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase();
 
-/** Chave sem acento, valor com a grafia correta, tudo em maiúsculas. */
-export const criarDicionario = (texto: string): Dicionario =>
+// Uppercase unaccented keys map to uppercase words with their original accents.
+export const createDictionary = (text: string): Dictionary =>
   new Map(
-    texto.split(/\r?\n/).filter(Boolean).map((p) => [normalizar(p), p.toUpperCase()]),
+    text.split(/\r?\n/).filter(Boolean).map((p) => [normalizeWord(p), p.toUpperCase()]),
   );
 
-/** Posições já certas. Elas não mudam mais. */
-export const travas = (palavra: string, destino: string) =>
-  [...normalizar(palavra)].map((letra, i) => letra === normalizar(destino)[i]);
+export const lockedLetters = (word: string, target: string) =>
+  [...normalizeWord(word)].map((letter, i) => letter === normalizeWord(target)[i]);
 
-/** Junta as letras digitadas com as travadas. Posições ainda vazias viram "". */
-export const montarLinha = (anterior: string, destino: string, digitadas: readonly string[]) => {
-  let proxima = 0;
-  const base = normalizar(anterior);
-  return travas(anterior, destino).map((travada, i) =>
-    travada ? base[i] : (digitadas[proxima++] ?? ""),
+export const buildRow = (previous: string, target: string, typed: readonly string[]) => {
+  let next = 0;
+  const base = normalizeWord(previous);
+  return lockedLetters(previous, target).map((isLocked, i) =>
+    isLocked ? base[i] : (typed[next++] ?? ""),
   );
 };
 
-export const letrasLivres = (anterior: string, destino: string) =>
-  travas(anterior, destino).filter((t) => !t).length;
+export const countEditableLetters = (previous: string, target: string) =>
+  lockedLetters(previous, target).filter((t) => !t).length;
 
-export type Resultado =
-  | { ok: true; palavra: string }
-  | { ok: false; motivo: "incompleta" | "igual" | "muitas" | "inexistente" };
+export type ValidationResult =
+  | { ok: true; word: string }
+  | { ok: false; reason: "incomplete" | "unchanged" | "tooManyChanges" | "unknownWord" };
 
-export const validar = (anterior: string, destino: string, digitadas: readonly string[], dicionario: Dicionario): Resultado => {
-  const linha = montarLinha(anterior, destino, digitadas);
-  if (linha.some((l) => !l)) return { ok: false, motivo: "incompleta" };
-  const base = normalizar(anterior);
-  const trocas = linha.filter((l, i) => l !== base[i]).length;
-  if (trocas === 0) return { ok: false, motivo: "igual" };
-  if (trocas > 1) return { ok: false, motivo: "muitas" };
-  const palavra = dicionario.get(linha.join(""));
-  return palavra ? { ok: true, palavra } : { ok: false, motivo: "inexistente" };
+export const validateMove = (previous: string, target: string, typed: readonly string[], dictionary: Dictionary): ValidationResult => {
+  const row = buildRow(previous, target, typed);
+  if (row.some((l) => !l)) return { ok: false, reason: "incomplete" };
+  const base = normalizeWord(previous);
+  const changes = row.filter((l, i) => l !== base[i]).length;
+  if (changes === 0) return { ok: false, reason: "unchanged" };
+  if (changes > 1) return { ok: false, reason: "tooManyChanges" };
+  const word = dictionary.get(row.join(""));
+  return word ? { ok: true, word } : { ok: false, reason: "unknownWord" };
 };
 
-/** Índices, entre as letras digitadas, das que mudaram em relação à palavra anterior. */
-export const letrasTrocadas = (anterior: string, destino: string, digitadas: readonly string[]) => {
-  const livres = [...normalizar(anterior)].filter((_, i) => !travas(anterior, destino)[i]);
-  return digitadas.flatMap((l, i) => (l && l !== livres[i] ? [i] : []));
+export const changedIndices = (previous: string, target: string, typed: readonly string[]) => {
+  const editable = [...normalizeWord(previous)].filter((_, i) => !lockedLetters(previous, target)[i]);
+  return typed.flatMap((l, i) => (l && l !== editable[i] ? [i] : []));
 };
 
-/**
- * Pilha do caminho atual, sem as jogadas que o Desfazer cancelou.
- * O histórico guarda tudo, e a volta entra como uma jogada desfeita.
- */
-export const caminhoAtual = (origem: string, jogadas: readonly Jogada[]) => {
-  const caminho = [origem];
-  for (const j of jogadas) {
-    if (j.desfeita) caminho.pop();
-    else caminho.push(j.palavra);
+// Undo pops the active path while the full history retains the return move.
+export const currentPath = (source: string, moves: readonly Move[]) => {
+  const path = [source];
+  for (const j of moves) {
+    if (j.undo) path.pop();
+    else path.push(j.word);
   }
-  return caminho;
+  return path;
 };
 
-/** Menor caminho por busca em largura, sem mexer em letra já certa. */
-export const menorCaminho = (origem: string, destino: string, palavras: { has(p: string): boolean }): string[] | null => {
-  const inicio = normalizar(origem);
-  const fim = normalizar(destino);
-  const veioDe = new Map<string, string | null>([[inicio, null]]);
-  const fila = [inicio];
-  for (const atual of fila) {
-    if (atual === fim) {
-      const caminho: string[] = [];
-      for (let p: string | null = fim; p; p = veioDe.get(p) ?? null) caminho.unshift(p);
-      return caminho;
+// Breadth-first search that preserves locked letters.
+export const shortestPath = (source: string, target: string, words: { has(p: string): boolean }): string[] | null => {
+  const start = normalizeWord(source);
+  const end = normalizeWord(target);
+  const parents = new Map<string, string | null>([[start, null]]);
+  const queue = [start];
+  for (const current of queue) {
+    if (current === end) {
+      const path: string[] = [];
+      for (let p: string | null = end; p; p = parents.get(p) ?? null) path.unshift(p);
+      return path;
     }
-    for (let i = 0; i < atual.length; i++) {
-      if (atual[i] === fim[i]) continue;
+    for (let i = 0; i < current.length; i++) {
+      if (current[i] === end[i]) continue;
       for (let c = 65; c <= 90; c++) {
-        const p = atual.slice(0, i) + String.fromCharCode(c) + atual.slice(i + 1);
-        if (!veioDe.has(p) && palavras.has(p)) {
-          veioDe.set(p, atual);
-          fila.push(p);
+        const p = current.slice(0, i) + String.fromCharCode(c) + current.slice(i + 1);
+        if (!parents.has(p) && words.has(p)) {
+          parents.set(p, current);
+          queue.push(p);
         }
       }
     }
@@ -87,8 +81,8 @@ export const menorCaminho = (origem: string, destino: string, palavras: { has(p:
   return null;
 };
 
-export const avaliacao = (turnos: number, minimo: number) => {
-  const extra = turnos - minimo;
+export const rating = (turns: number, minimum: number) => {
+  const extra = turns - minimum;
   if (extra <= 0) return "Perfeito!";
   if (extra <= 2) return "Excelente!";
   if (extra <= 5) return "Muito bem!";

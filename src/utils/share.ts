@@ -1,18 +1,17 @@
-import { travas, type Desafio, type Jogada } from "./game";
+import { lockedLetters, type Challenge, type Move } from "./game";
 
-/** Um quadro por palavra, do começo ao fim. Em partidas longas, repetições seguidas viram uma linha. */
-export const evolucao = (desafio: Desafio, jogadas: readonly Jogada[], limite = 10) => {
-  const linhas = [desafio.origem, ...jogadas.map((j) => j.palavra)].map((p) => travas(p, desafio.destino));
-  if (linhas.length <= limite) return linhas;
-  return linhas.filter((l, i) => i === 0 || l.join() !== linhas[i - 1].join());
+export const progressRows = (challenge: Challenge, moves: readonly Move[], limit = 10) => {
+  const rows = [challenge.source, ...moves.map((j) => j.word)].map((p) => lockedLetters(p, challenge.target));
+  if (rows.length <= limit) return rows;
+  return rows.filter((l, i) => i === 0 || l.join() !== rows[i - 1].join());
 };
 
-export const textoParaCompartilhar = (desafio: Desafio, jogadas: readonly Jogada[], endereco: string) =>
+export const shareText = (challenge: Challenge, moves: readonly Move[], address: string) =>
   [
-    `Salto nº ${desafio.numero} · ${desafio.origem} → ${desafio.destino}`,
-    `${jogadas.length} turnos (mínimo ${desafio.minimo})`,
+    `Salto nº ${challenge.number} · ${challenge.source} → ${challenge.target}`,
+    `${moves.length} turnos (mínimo ${challenge.minimum})`,
     "",
-    ...evolucao(desafio, jogadas).map((l) => l.map((t) => (t ? "🟩" : "⬜")).join("")),
+    ...progressRows(challenge, moves).map((l) => l.map((t) => (t ? "🟩" : "⬜")).join("")),
     "",
-    endereco,
+    address,
   ].join("\n");

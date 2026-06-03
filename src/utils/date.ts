@@ -1,25 +1,23 @@
-const DIA = 86_400_000;
+const DAY_MS = 86_400_000;
 
-/** Data de Brasília no formato AAAA-MM-DD. */
-export const dataDeBrasilia = (agora: Date) =>
+export const brasiliaDate = (now: Date) =>
   new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
-  }).format(agora);
+  }).format(now);
 
-export const diasEntre = (de: string, ate: string) =>
-  Math.round((Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / DIA);
+export const daysBetween = (from: string, to: string) =>
+  Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
 
-/** Quanto falta para a meia-noite de Brasília que encerra o dia `data`. */
-export const faltaParaVirar = (data: string, agora: number) =>
-  // shortcut: UTC-3 fixo, trocar se o Brasil voltar a ter horário de verão
-  Math.max(0, Date.parse(`${data}T00:00:00-03:00`) + DIA - agora);
+export const timeUntilMidnight = (date: string, now: number) =>
+  // shortcut: fixed UTC-3, revisit if Brazil restores daylight saving time
+  Math.max(0, Date.parse(`${date}T00:00:00-03:00`) + DAY_MS - now);
 
-const dois = (n: number) => String(n).padStart(2, "0");
-export const relogio = (ms: number) => {
+const pad = (n: number) => String(n).padStart(2, "0");
+export const formatClock = (ms: number) => {
   const s = Math.ceil(ms / 1000);
-  return `${dois(Math.floor(s / 3600))}:${dois(Math.floor(s / 60) % 60)}:${dois(s % 60)}`;
+  return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
 };
-export const tempoCurto = (ms: number) => {
+export const formatDuration = (ms: number) => {
   const min = Math.ceil(ms / 60_000);
   return min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`;
 };

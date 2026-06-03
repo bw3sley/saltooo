@@ -1,8 +1,8 @@
-/** Dia do desafio nº 1, em Brasília. Trocar pela data do lançamento. */
-export const INICIO = "2026-12-27";
+// First challenge date in Brasília. Set this to the launch date.
+export const START_DATE = "2026-12-27";
 
-/** Origem, destino e mínimo de turnos. Os testes conferem cada mínimo com o dicionário. */
-export const desafios: readonly (readonly [string, string, number])[] = [
+// Source, target and minimum turns. Tests verify each minimum against the dictionary.
+export const challenges: readonly (readonly [string, string, number])[] = [
   ["LONGE", "PERTO", 6],
   ["JOGO", "DADO", 4],
   ["JANELA", "PAREDE", 6],

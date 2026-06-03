@@ -1,53 +1,110 @@
 @import "tailwindcss";
 
 :root {
-  --papel: #f8f5ec; --tinta: #222e29; --secundario: #54605a; --linha: #d6d2c7; --peca: #e8e4d8;
-  --certa: #53b88b; --foco: #166345; --erro: #a6323b; --sobre-certa: #121416; --sobre-foco: #f8f5ec;
+  --paper: #f8f5ec; --ink: #222e29; --secondary: #54605a; --divider: #d6d2c7; --tile: #e8e4d8;
+  --correct: #53b88b; --focus: #166345; --error: #a6323b; --on-correct: #121416; --on-focus: #f8f5ec;
   color-scheme: light;
 }
-[data-tema="ardosia"] {
-  --papel: #293548; --tinta: #f4f5f6; --secundario: #c1cbda; --linha: #526178; --peca: #404f64;
-  --foco: #8cddb6; --erro: #ffa2a2; --sobre-foco: #121416;
+[data-theme="slate"] {
+  --paper: #293548; --ink: #f4f5f6; --secondary: #c1cbda; --divider: #526178; --tile: #404f64;
+  --focus: #8cddb6; --error: #ffa2a2; --on-focus: #121416;
   color-scheme: dark;
 }
 
 @theme inline {
-  --color-papel: var(--papel);
-  --color-tinta: var(--tinta);
-  --color-secundario: var(--secundario);
-  --color-linha: var(--linha);
-  --color-peca: var(--peca);
-  --color-certa: var(--certa);
-  --color-foco: var(--foco);
-  --color-erro: var(--erro);
-  --color-sobre-certa: var(--sobre-certa);
-  --color-sobre-foco: var(--sobre-foco);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-secondary: var(--secondary);
+  --color-divider: var(--divider);
+  --color-tile: var(--tile);
+  --color-correct: var(--correct);
+  --color-focus: var(--focus);
+  --color-error: var(--error);
+  --color-on-correct: var(--on-correct);
+  --color-on-focus: var(--on-focus);
   --font-sans: var(--font-manrope);
 }
-/* Telas baixas usam a versão compacta. */
-@custom-variant baixa (@media (max-height: 699.9px));
+@custom-variant compact (@media (max-height: 699.9px));
 
-/* Lado da peça do tabuleiro. */
-:root { --lado: 52px; }
-@media (min-width: 768px) and (min-height: 800px) { :root { --lado: 64px; } }
-@media (max-height: 599.9px) { :root { --lado: 40px; } }
-@media (max-width: 389.9px) { .seis-letras { --lado: 40px; } }
+:root { --tile-size: 52px; }
+@media (min-width: 768px) and (min-height: 800px) { :root { --tile-size: 64px; } }
+@media (max-height: 599.9px) { :root { --tile-size: 40px; } }
+@media (max-width: 389.9px) { .six-letters { --tile-size: 40px; } }
 
 @layer base {
-  body { @apply bg-papel font-sans text-base text-tinta antialiased; letter-spacing: -0.01em; }
+  body { @apply bg-paper font-sans text-base text-ink antialiased; letter-spacing: -0.01em; }
   button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-  :focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 }
 
-.titulo { letter-spacing: -0.04em; }
+.title { letter-spacing: -0.04em; }
 
-.piscar { animation: piscar 1.1s steps(1) infinite; }
-@keyframes piscar { 50% { opacity: 0; } }
+.loading-word { animation: loading-enter 150ms cubic-bezier(0.23, 1, 0.32, 1) 150ms backwards; }
+@keyframes loading-enter { from { opacity: 0; transform: translateY(4px); } }
 
-dialog { transition: opacity 160ms ease-in, translate 160ms ease-in, display 160ms allow-discrete, overlay 160ms allow-discrete; opacity: 0; translate: 0 24px; }
-dialog[open] { transition-duration: 240ms; transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1); opacity: 1; translate: 0 0; }
-@starting-style { dialog[open] { opacity: 0; translate: 0 24px; } }
-dialog::backdrop { background: rgb(18 20 22 / 0.56); }
+/* 280ms per hop, four 70ms offsets, then 400ms at rest. */
+.loading-tile, .loading-tile > span {
+  animation: loading-hop 960ms cubic-bezier(0.23, 1, 0.32, 1) infinite;
+}
+.loading-tile > span {
+  opacity: 0;
+  animation-name: loading-highlight;
+  animation-delay: inherit;
+}
+@keyframes loading-hop {
+  14.583% { transform: translateY(-6px); }
+  29.167%, 100% { transform: translateY(0); }
+}
+@keyframes loading-highlight {
+  14.583% { opacity: 1; }
+  29.167%, 100% { opacity: 0; }
+}
+@keyframes loading-fade { from { opacity: 0; } }
 
-[data-reduzir="sim"] :is(dialog, .piscar) { transition: none; animation: none; }
-@media (prefers-reduced-motion: reduce) { dialog, .piscar { transition: none; animation: none; } }
+.blink { animation: blink 1.1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+
+@keyframes tile-flip { 50% { transform: scaleY(0); } }
+@keyframes tile-reveal { from { opacity: 0; } }
+@keyframes tile-lock { 50% { transform: scale(1.06); } }
+
+.help-flip { animation: tile-flip 280ms cubic-bezier(0.77, 0, 0.175, 1) 240ms; }
+.help-flip::before {
+  content: "O";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: var(--tile);
+  color: var(--ink);
+  opacity: 0;
+  animation: overlay-out 1ms steps(1) 380ms backwards;
+}
+
+@keyframes overlay-in { from { opacity: 0; } }
+@keyframes dialog-in { from { opacity: 0; translate: 0 24px; } }
+@keyframes dialog-out { to { opacity: 0; translate: 0 24px; } }
+@keyframes overlay-out { from { opacity: 1; } to { opacity: 0; } }
+
+.dialog-overlay[data-state="open"] { animation: overlay-in 200ms cubic-bezier(0.22, 1, 0.36, 1); }
+.dialog-panel[data-state="open"] { animation: dialog-in 240ms cubic-bezier(0.22, 1, 0.36, 1); }
+.dialog-panel[data-state="closed"] { animation: dialog-out 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+.dialog-overlay[data-state="closed"] { animation: overlay-out 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+
+[data-reduce-motion="true"] {
+  .loading-word { animation-name: loading-fade; }
+  .loading-tile, .loading-tile > span, .dialog-panel[data-state], .blink, .help-flip { animation: none; }
+  .dialog-overlay[data-state] { animation-duration: 100ms; }
+  .help-flip::before { content: none; }
+  .virtual-key:active { scale: none; }
+  .motion-switch, .virtual-key { transition: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading-word { animation-name: loading-fade; }
+  .loading-tile, .loading-tile > span, .dialog-panel[data-state], .blink, .help-flip { animation: none; }
+  .dialog-overlay[data-state] { animation-duration: 100ms; }
+  .help-flip::before { content: none; }
+  .virtual-key:active { scale: none; }
+  .motion-switch, .virtual-key { transition: none; }
+}

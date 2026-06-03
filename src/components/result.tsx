@@ -2,99 +2,99 @@
 import { Share2 } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useState } from "react";
-import { evolucao } from "@/utils/share";
-import { faltaParaVirar, relogio, tempoCurto } from "@/utils/date";
-import { avaliacao, type Desafio, type Jogada } from "@/utils/game";
-import { Palavra } from "./board";
-import { Botao } from "@/components/ui/button";
+import { progressRows } from "@/utils/share";
+import { timeUntilMidnight, formatClock, formatDuration } from "@/utils/date";
+import { rating, type Challenge, type Move } from "@/utils/game";
+import { Word } from "./board";
+import { Button } from "@/components/ui/button";
 
-type Props = { desafio: Desafio; jogadas: Jogada[]; compartilhar: () => void; aoVirar: () => void };
+type Props = { challenge: Challenge; moves: Move[]; share: () => void; onDayChange: () => void };
 
-function useFalta(data: string, aoVirar: () => void) {
-  const [falta, setFalta] = useState(() => faltaParaVirar(data, Date.now()));
+function useCountdown(date: string, onDayChange: () => void) {
+  const [remaining, setRemaining] = useState(() => timeUntilMidnight(date, Date.now()));
   useEffect(() => {
-    const id = setInterval(() => setFalta(faltaParaVirar(data, Date.now())), 1000);
+    const id = setInterval(() => setRemaining(timeUntilMidnight(date, Date.now())), 1000);
     return () => clearInterval(id);
-  }, [data]);
-  const virou = falta === 0;
+  }, [date]);
+  const dayChanged = remaining === 0;
   useEffect(() => {
-    if (virou) aoVirar();
-  }, [virou, aoVirar]);
-  return falta;
+    if (dayChanged) onDayChange();
+  }, [dayChanged, onDayChange]);
+  return remaining;
 }
 
-const coluna = "m-auto flex w-full max-w-98 flex-col items-center px-4 py-3 sm:px-0";
-const turnosTexto = (n: number) => `Você chegou em ${n} ${n === 1 ? "turno" : "turnos"}`;
+const column = "m-auto flex w-full max-w-98 flex-col items-center px-4 text-center py-3 sm:px-0";
+const turnSummary = (n: number) => `Você chegou em ${n.toLocaleString("pt-BR")} ${n === 1 ? "turno" : "turnos"}`;
 
-function Desempenho({ turnos, minimo }: { turnos: number; minimo: number }) {
-  const perfeito = turnos <= minimo;
+function PerformanceSummary({ turns, minimum }: { turns: number; minimum: number }) {
+  const perfect = turns <= minimum;
   return (
-    <p className="flex flex-wrap justify-center gap-x-1 text-secundario">
-      <span className="whitespace-nowrap">{turnosTexto(turnos)}{perfeito ? "," : "."}</span>
-      <span className="whitespace-nowrap">{perfeito ? "o mínimo possível." : `O mínimo era ${minimo}.`}</span>
+    <p className="flex flex-wrap justify-center gap-x-1 text-secondary">
+      <span className="max-w-full">{turnSummary(turns)}{perfect ? "," : "."}</span>
+      <span className="max-w-full">{perfect ? "o mínimo possível." : `O mínimo era ${minimum}.`}</span>
     </p>
   );
 }
 
-export function Vitoria({ desafio, jogadas, compartilhar, aoVirar, verEstatisticas }: Props & { verEstatisticas: () => void }) {
-  const falta = useFalta(desafio.data, aoVirar);
-  const perfeita = jogadas.length <= desafio.minimo;
-  const letras = [...desafio.destino];
-  const meio = (letras.length - 1) / 2;
+export function Victory({ challenge, moves, share, onDayChange, showStats, reduced }: Props & { reduced: boolean; showStats: () => void }) {
+  const remaining = useCountdown(challenge.date, onDayChange);
+  const perfect = moves.length <= challenge.minimum;
+  const letters = [...challenge.target];
+  const middle = (letters.length - 1) / 2;
   return (
-    <section className={`${coluna} gap-2`}>
-      <div className="flex w-full flex-col items-center gap-6 baixa:gap-4">
-        <div role="img" aria-label={desafio.destino} className="flex gap-1.5 baixa:[--lado:40px]" style={{ paddingTop: perfeita ? 20 : 0 }}>
-          {letras.map((l, i) => (
+    <section className={`${column} ${challenge.source.length === 6 ? "six-letters" : ""} gap-2`}>
+      <div className="flex w-full flex-col items-center gap-6 compact:gap-4">
+        <div role="img" aria-label={challenge.target} className="flex gap-[6px] compact:[--tile-size:40px]" style={{ paddingTop: perfect ? 20 : 0 }}>
+          {letters.map((l, i) => (
             <motion.span
               key={i}
-              className="grid size-(--lado) place-items-center rounded-lg bg-certa text-[calc(var(--lado)*0.5)] leading-none font-semibold text-sobre-certa"
-              style={perfeita ? { marginTop: -20 * (1 - (Math.abs(i - meio) / meio) ** 2), marginBottom: 20 * (1 - (Math.abs(i - meio) / meio) ** 2) } : undefined}
-              initial={{ y: 0, opacity: 0 }}
-              animate={{ y: [0, perfeita ? -28 : -14, 0], opacity: 1 }}
-              transition={{ delay: i * 0.07, duration: 0.5, ease: "easeOut", opacity: { duration: 0.15, delay: i * 0.07 } }}
+              className="grid size-(--tile-size) place-items-center rounded-lg bg-correct text-[calc(var(--tile-size)*0.5)] leading-none font-semibold text-on-correct"
+              style={perfect ? { marginTop: -20 * (1 - (Math.abs(i - middle) / middle) ** 2), marginBottom: 20 * (1 - (Math.abs(i - middle) / middle) ** 2) } : undefined}
+              initial={reduced ? false : { y: 0, opacity: 0 }}
+              animate={{ y: reduced ? 0 : [0, perfect ? -28 : -14, 0], opacity: 1 }}
+              transition={{ delay: reduced ? 0 : i * 0.07, duration: reduced ? 0 : 0.5, ease: "easeOut", opacity: { duration: 0.15, delay: reduced ? 0 : i * 0.07 } }}
             >
               {l}
             </motion.span>
           ))}
         </div>
         <div className="flex w-full flex-col items-center gap-1">
-          <h1 className={`titulo text-5xl leading-[58px] font-semibold ${perfeita ? "text-foco" : ""}`}>{avaliacao(jogadas.length, desafio.minimo)}</h1>
-          <Desempenho turnos={jogadas.length} minimo={desafio.minimo} />
+          <h1 className={`title text-[min(3rem,14vw)] leading-tight font-semibold ${perfect ? "text-focus" : ""}`}>{rating(moves.length, challenge.minimum)}</h1>
+          <PerformanceSummary turns={moves.length} minimum={challenge.minimum} />
         </div>
-        <div role="img" aria-label="Evolução das letras certas" className="flex flex-col gap-1 baixa:gap-[3px]">
-          {evolucao(desafio, jogadas).map((linha, i) => (
-            <motion.div key={i} className="flex gap-1 baixa:gap-[3px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 + i * 0.04 }}>
-              {linha.map((t, j) => <span key={j} className={`size-5 rounded baixa:size-3.5 baixa:rounded-[3px] ${t ? "bg-certa" : "bg-peca"}`} />)}
+        <div role="img" aria-label="Evolução das letras certas" className="flex flex-col gap-1 compact:gap-[3px]">
+          {progressRows(challenge, moves).map((row, i) => (
+            <motion.div key={i} className="flex gap-1 compact:gap-[3px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15, delay: reduced ? 0 : 0.2 + Math.min(i, 5) * 0.04 }}>
+              {row.map((t, j) => <span key={j} className={`size-5 rounded compact:size-3.5 compact:rounded-[3px] ${t ? "bg-correct" : "bg-tile"}`} />)}
             </motion.div>
           ))}
         </div>
-        <Botao icone={Share2} className="w-full" onClick={compartilhar}>Compartilhar</Botao>
+        <Button icon={Share2} className="w-full" onClick={share}>Compartilhar</Button>
       </div>
-      <Botao tipo="textual" className="w-full" onClick={verEstatisticas}>Ver estatísticas</Botao>
-      <p className="text-secundario">Próximo desafio em {tempoCurto(falta)}</p>
+      <Button variant="plain" className="w-full" onClick={showStats}>Ver estatísticas</Button>
+      <p className="text-secondary">Próximo desafio em {formatDuration(remaining)}</p>
     </section>
   );
 }
 
-export function Concluido({ desafio, jogadas, compartilhar, aoVirar, verCaminho }: Props & { verCaminho: () => void }) {
-  const falta = useFalta(desafio.data, aoVirar);
+export function Completed({ challenge, moves, share, onDayChange, showPath }: Props & { showPath: () => void }) {
+  const remaining = useCountdown(challenge.date, onDayChange);
   return (
-    <section className={`${coluna} gap-4 baixa:gap-2`}>
-      <div className="flex flex-col items-center gap-1 pb-6 baixa:gap-0 baixa:pb-2">
-        <p className="text-secundario">Próximo desafio em</p>
-        <p role="timer" className="titulo text-5xl leading-[58px] font-semibold tabular-nums">{relogio(falta)}</p>
+    <section className={`${column} ${challenge.source.length === 6 ? "six-letters" : ""} gap-4 compact:gap-2`}>
+      <div className="flex flex-col items-center gap-1 pb-6 compact:gap-0 compact:pb-2">
+        <p className="text-secondary">Próximo desafio em</p>
+        <p role="timer" className="title text-[min(3rem,14vw)] leading-tight font-semibold tabular-nums">{formatClock(remaining)}</p>
       </div>
-      <div className="flex flex-col items-center gap-1.5 baixa:[--lado:40px]">
-        <Palavra palavra={desafio.origem} destino={desafio.destino} />
-        <Palavra palavra={desafio.destino} destino={desafio.destino} />
+      <div className="flex flex-col items-center gap-1.5 compact:[--tile-size:40px]">
+        <Word word={challenge.source} target={challenge.target} />
+        <Word word={challenge.target} target={challenge.target} />
       </div>
-      <div className="flex w-full flex-col items-center gap-1 pb-6 baixa:pb-3">
+      <div className="flex w-full flex-col items-center gap-1 pb-6 compact:pb-3">
         <h1 className="text-xl leading-7 font-semibold">Desafio de hoje concluído</h1>
-        <Desempenho turnos={jogadas.length} minimo={desafio.minimo} />
+        <PerformanceSummary turns={moves.length} minimum={challenge.minimum} />
       </div>
-      <Botao icone={Share2} className="w-full" onClick={compartilhar}>Compartilhar</Botao>
-      <Botao tipo="secundario" className="w-full" onClick={verCaminho}>Rever meu caminho</Botao>
+      <Button icon={Share2} className="w-full" onClick={share}>Compartilhar</Button>
+      <Button variant="secondary" className="w-full" onClick={showPath}>Rever meu caminho</Button>
     </section>
   );
 }

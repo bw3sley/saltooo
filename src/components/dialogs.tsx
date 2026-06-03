@@ -1,119 +1,153 @@
 "use client";
-import { Check, Undo2 } from "lucide-react";
-import type { Desafio, Jogada } from "@/utils/game";
-import { useJogo, type Tema } from "@/stores/game-store";
-import { Palavra } from "./board";
-import { Botao } from "@/components/ui/button";
-import { Modal } from "@/components/ui/modal";
+import { Check, Undo2, X } from "lucide-react";
+import type { Challenge, Move } from "@/utils/game";
+import { useGame, type Theme } from "@/stores/game-store";
+import { Word } from "./board";
+import { Button } from "@/components/ui/button";
+import { Dialog } from "radix-ui";
+import { useRef, type ReactNode } from "react";
 
-type Props = { aberto: boolean; aoFechar: () => void };
+type Props = { open: boolean; onClose: () => void };
 
-export function Ajuda({ aberto, aoFechar }: Props) {
+function GameDialog({ title, open, onClose, children }: Props & { title: string; children: ReactNode }) {
+  const opener = useRef<HTMLElement | null>(null);
   return (
-    <Modal titulo="Como jogar" aberto={aberto} aoFechar={aoFechar}>
-      <p>Digite uma palavra que exista, mudando só uma letra da anterior. Repita até chegar ao destino.</p>
-      <div className="flex flex-col items-center gap-2 baixa:gap-1.5">
-        {["PORTO", "PERTO"].map((p) => <div key={p} className="[--lado:52px] baixa:[--lado:40px]"><Palavra palavra={p} destino="PERTO" /></div>)}
-      </div>
-      <p>Letra certa fica verde e já vem pronta na próxima linha. Se travar, desfazer custa um turno.</p>
-      <Botao className="w-full" onClick={aoFechar}>Jogar</Botao>
-    </Modal>
+    <Dialog.Root open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="dialog-overlay fixed inset-0 z-20 bg-[rgb(18_20_22/0.56)]" />
+        <Dialog.Content
+          aria-describedby={undefined}
+          onOpenAutoFocus={() => {
+            opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            if (document.activeElement === document.body) opener.current?.focus({ preventScroll: true });
+          }}
+          className="dialog-panel fixed inset-x-0 bottom-0 z-20 mx-auto flex max-h-[calc(100dvh-24px)] flex-col gap-5 overflow-y-auto rounded-t-2xl border border-divider bg-paper px-[16px] pt-3 pb-[max(2rem,env(safe-area-inset-bottom))] text-ink sm:top-0 sm:my-auto sm:h-fit sm:w-110 sm:max-w-full sm:rounded-2xl sm:px-6 sm:pt-5 sm:pb-6"
+        >
+          <div className="h-1 w-10 shrink-0 self-center rounded-full bg-divider sm:hidden" />
+          <div className="flex items-center justify-between">
+            <Dialog.Title className="title text-[26px] leading-9 font-semibold">{title}</Dialog.Title>
+            <Dialog.Close asChild>
+              <Button size="icon" icon={X} aria-label="Fechar" />
+            </Dialog.Close>
+          </div>
+          {children}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 
-const faixas: [string, number, number][] = [["4–5", 0, 5], ["6–7", 6, 7], ["8–9", 8, 9], ["10–12", 10, 12], ["13+", 13, Infinity]];
-
-export function Estatisticas({ aberto, aoFechar }: Props) {
-  const { iniciadas, perfeitas, erros, turnos } = useJogo((s) => s.numeros);
-  const vitorias = turnos.length;
-  const media = turnos.reduce((a, b) => a + b, 0) / vitorias;
-  const numeros = [
-    ["Iniciadas", iniciadas],
-    ["Concluídas", vitorias],
-    ["Vitórias", iniciadas ? `${Math.round((vitorias / iniciadas) * 100)}%` : "–"],
-    ["Média de turnos", vitorias ? media.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) : "–"],
-    ["Perfeitas", perfeitas],
-    ["Erros", erros],
-  ];
-  const totais = faixas.map(([nome, de, ate]) => [nome, turnos.filter((t) => t >= de && t <= ate).length] as const);
-  const maior = Math.max(...totais.map(([, n]) => n));
+export function Help({ open, onClose }: Props) {
+  const firstVisit = useGame((s) => !s.seenHelp);
   return (
-    <Modal titulo="Estatísticas" aberto={aberto} aoFechar={aoFechar}>
-      <dl className="grid grid-cols-[39%_33%_28%] gap-y-4">
-        {numeros.map(([nome, valor]) => (
-          <div key={nome} className="flex flex-col-reverse">
-            <dt className="text-sm text-secundario">{nome}</dt>
-            <dd className="titulo text-[26px] leading-9 font-semibold">{valor}</dd>
+    <GameDialog title="Como jogar" open={open} onClose={onClose}>
+      <p>Escolha uma letra com um toque ou com as setas ← →. Digite outra e pressione Enter para confirmar uma palavra que exista.</p>
+      <div className="flex flex-col items-center gap-2 compact:gap-1.5">
+        {["PORTO", "PERTO"].map((p) => <div key={p} className="[--tile-size:52px] compact:[--tile-size:40px]"><Word word={p} target="PERTO" demonstrate={firstVisit && p === "PERTO"} /></div>)}
+      </div>
+      <p>As letras verdes ficam travadas. Use a seta ao lado de uma palavra para voltar. Cada passo de volta custa um turno.</p>
+      <p className="text-sm text-secondary">Inspirado em <a className="underline" href="https://www.quickbreak.io/pt/from-to" target="_blank" rel="noreferrer">From To, do Quick Break</a>.</p>
+      <Button asChild className="w-full"><Dialog.Close>Jogar</Dialog.Close></Button>
+    </GameDialog>
+  );
+}
+
+const ranges: [string, number, number][] = [["4–5", 0, 5], ["6–7", 6, 7], ["8–9", 8, 9], ["10–12", 10, 12], ["13+", 13, Infinity]];
+
+export function Statistics({ open, onClose }: Props) {
+  const { started, perfectWins, errors, turns } = useGame((s) => s.stats);
+  const wins = turns.length;
+  const average = turns.reduce((a, b) => a + b, 0) / wins;
+  const stats = [
+    ["Iniciadas", started],
+    ["Concluídas", wins],
+    ["Vitórias", started ? (wins / started).toLocaleString("pt-BR", { style: "percent", maximumFractionDigits: 1 }) : "–"],
+    ["Média de turnos", wins ? average.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) : "–"],
+    ["Perfeitas", perfectWins],
+    ["Erros", errors],
+  ];
+  const totals = ranges.map(([name, from, to]) => [name, turns.filter((t) => t >= from && t <= to).length] as const);
+  const largest = Math.max(...totals.map(([, n]) => n));
+  return (
+    <GameDialog title="Estatísticas" open={open} onClose={onClose}>
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(clamp(33%,5.9rem,100%),1fr))] gap-y-4">
+        {stats.map(([name, value]) => (
+          <div key={name} className="flex flex-col-reverse">
+            <dt className="text-sm text-secondary">{name}</dt>
+            <dd className="title text-[26px] leading-9 font-semibold">{value.toLocaleString("pt-BR")}</dd>
           </div>
         ))}
       </dl>
       <div className="flex flex-col gap-2">
         <h3 className="font-semibold">Turnos por vitória</h3>
-        {vitorias === 0
-          ? <p className="text-secundario">Conclua o desafio de hoje para ver seu primeiro resultado.</p>
-          : totais.map(([nome, n]) => (
-            <div key={nome} className="flex items-center gap-2 text-sm">
-              <span className="w-11 shrink-0 text-secundario">{nome}</span>
-              <span className="h-5 grow"><span className={`block h-full rounded ${n === maior ? "bg-certa" : "bg-peca"}`} style={{ width: `${(n / maior) * 100}%` }} /></span>
-              <span className="w-6 shrink-0 text-right font-semibold">{n}</span>
+        {wins === 0
+          ? <p className="text-secondary">Conclua o desafio de hoje para ver seu primeiro resultado.</p>
+          : totals.map(([name, n]) => (
+            <div key={name} className="flex items-center gap-2 text-sm">
+              <span className="w-11 shrink-0 text-secondary">{name}</span>
+              <span className="h-5 grow"><span className={`block h-full rounded ${n === largest ? "bg-correct" : "bg-tile"}`} style={{ width: `${(n / largest) * 100}%` }} /></span>
+              <span className="shrink-0 text-right font-semibold tabular-nums" style={{ minWidth: `${largest.toLocaleString("pt-BR").length}ch` }}>{n.toLocaleString("pt-BR")}</span>
             </div>
           ))}
       </div>
-    </Modal>
+    </GameDialog>
   );
 }
 
-const temas: [Tema, string, string, string, string][] = [
-  ["marfim", "Marfim", "#f8f5ec", "#e8e4d8", "#d6d2c7"],
-  ["ardosia", "Ardósia", "#293548", "#404f64", "#526178"],
+const themes: [Theme, string, string, string, string][] = [
+  ["ivory", "Marfim", "#f8f5ec", "#e8e4d8", "#d6d2c7"],
+  ["slate", "Ardósia", "#293548", "#404f64", "#526178"],
 ];
 
-export function Configuracoes({ aberto, aoFechar }: Props) {
-  const { tema, reduzir, mudarTema, mudarReduzir } = useJogo();
+export function SettingsDialog({ open, onClose }: Props) {
+  const { theme, reduceMotion, setTheme, setReduceMotion } = useGame();
   return (
-    <Modal titulo="Configurações" aberto={aberto} aoFechar={aoFechar}>
-      <fieldset>
+    <GameDialog title="Configurações" open={open} onClose={onClose}>
+      <fieldset className="min-w-0">
         <legend className="mb-3 font-semibold">Tema</legend>
-        <div className="flex gap-3">
-          {temas.map(([valor, nome, papel, peca, linha]) => (
-            <label key={valor} className="flex grow basis-0 cursor-pointer flex-col gap-3 rounded-lg border border-linha p-3 hover:border-secundario has-checked:border-foco has-checked:ring-1 has-checked:ring-foco has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-foco">
-              <input type="radio" name="tema" className="sr-only" checked={tema === valor} onChange={() => mudarTema(valor)} />
-              <span aria-hidden className="flex h-16 items-center justify-center gap-[5px] rounded-md border" style={{ background: papel, borderColor: linha }}>
-                {["var(--certa)", peca, peca].map((cor, i) => <span key={i} className="size-6 rounded" style={{ background: cor }} />)}
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-3">
+          {themes.map(([value, name, paper, tile, row]) => (
+            <label key={value} className="flex grow basis-0 cursor-pointer flex-col gap-3 rounded-lg border border-divider p-3 hover:border-secondary has-checked:border-focus has-checked:ring-1 has-checked:ring-focus has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus">
+              <input type="radio" name="theme" className="sr-only" checked={theme === value} onChange={() => setTheme(value)} />
+              <span aria-hidden className="flex h-16 items-center justify-center gap-[5px] rounded-md border" style={{ background: paper, borderColor: row }}>
+                {["var(--correct)", tile, tile].map((color, i) => <span key={i} className="size-6 rounded" style={{ background: color }} />)}
               </span>
               <span className="flex h-5.5 items-center justify-between font-medium">
-                {nome}
-                {tema === valor && <Check size={18} aria-hidden className="text-foco" />}
+                {name}
+                {theme === value && <Check size={18} aria-hidden className="text-focus" />}
               </span>
             </label>
           ))}
         </div>
       </fieldset>
-      <label className="flex min-h-12 cursor-pointer items-center justify-between gap-4">
-        <span>
+      <label className="flex min-h-12 shrink-0 cursor-pointer items-center justify-between gap-4">
+        <span className="min-w-0 [overflow-wrap:anywhere]">
           <span className="block font-semibold">Reduzir animações</span>
-          <span className="block text-sm text-secundario">As letras mudam de cor sem girar.</span>
+          <span className="block text-sm text-secondary">As letras mudam de cor sem girar.</span>
         </span>
-        <input type="checkbox" role="switch" className="peer sr-only" checked={reduzir} onChange={(e) => mudarReduzir(e.target.checked)} />
-        <span aria-hidden className="h-8 w-13 shrink-0 rounded-full border-2 border-secundario p-1 peer-checked:border-foco peer-checked:bg-foco peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-foco peer-checked:[&>span]:translate-x-5 peer-checked:[&>span]:bg-papel">
-          <span className="block size-5 rounded-full bg-secundario transition-transform" />
+        <input type="checkbox" role="switch" className="peer sr-only" checked={reduceMotion} onChange={(e) => setReduceMotion(e.target.checked)} />
+        <span aria-hidden className="h-8 w-13 shrink-0 rounded-full border-2 border-secondary p-1 peer-checked:border-focus peer-checked:bg-focus peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus peer-checked:[&>span]:translate-x-5 peer-checked:[&>span]:bg-paper">
+          <span className="motion-switch block size-5 rounded-full bg-secondary transition-transform" />
         </span>
       </label>
-    </Modal>
+    </GameDialog>
   );
 }
 
-export function Caminho({ aberto, aoFechar, desafio, jogadas }: Props & { desafio: Desafio; jogadas: Jogada[] }) {
+export function PathDialog({ open, onClose, challenge, moves }: Props & { challenge: Challenge; moves: Move[] }) {
   return (
-    <Modal titulo="Meu caminho" aberto={aberto} aoFechar={aoFechar}>
+    <GameDialog title="Meu caminho" open={open} onClose={onClose}>
       <ol className="flex flex-col items-center gap-1.5">
-        {[{ palavra: desafio.origem } as Jogada, ...jogadas].map((j, i) => (
+        {[{ word: challenge.source } as Move, ...moves].map((j, i) => (
           <li key={i} className="relative">
-            {j.desfeita && <Undo2 size={18} aria-label="Desfeita" className="absolute top-1/2 -left-6 -translate-y-1/2 text-secundario" />}
-            <Palavra palavra={j.palavra} destino={desafio.destino} lado="40px" />
+            {j.undo && <Undo2 size={18} aria-label="Desfeita" className="absolute top-1/2 -left-[22px] -translate-y-1/2 text-secondary" />}
+            <Word word={j.word} target={challenge.target} tileSize="40px" />
           </li>
         ))}
       </ol>
-    </Modal>
+    </GameDialog>
   );
 }

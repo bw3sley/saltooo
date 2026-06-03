@@ -1,221 +1,271 @@
 "use client";
-import { CalendarDays, ChartColumn, Check, CircleAlert, CircleQuestionMark, Settings, Undo2, WifiOff, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChartColumn, Check, CircleAlert, CircleQuestionMark, Settings, WifiOff, type LucideIcon } from "lucide-react";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { buscarDesafio, buscarPalavras } from "@/http/game";
-import { textoParaCompartilhar } from "@/utils/share";
-import { dataDeBrasilia } from "@/utils/date";
-import { caminhoAtual, criarDicionario, normalizar, type Desafio, type Dicionario } from "@/utils/game";
-import { useJogo } from "@/stores/game-store";
-import { Ajuda, Caminho, Configuracoes, Estatisticas } from "./dialogs";
-import { Concluido, Vitoria } from "./result";
-import { Tabuleiro, tempoDeRevelar } from "./board";
-import { Teclado } from "./keyboard";
-import { Botao } from "@/components/ui/button";
-import { BotaoIcone } from "@/components/ui/icon-button";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { fetchChallenge, fetchWords } from "@/http/game";
+import { shareText } from "@/utils/share";
+import { brasiliaDate, timeUntilMidnight } from "@/utils/date";
+import { createDictionary, normalizeWord, type Challenge, type Dictionary } from "@/utils/game";
+import { useGame } from "@/stores/game-store";
+import { Help, PathDialog, SettingsDialog, Statistics } from "./dialogs";
+import { Completed, Victory } from "./result";
+import { Board, LoadingWord } from "./board";
+import { flipDuration, lockDuration, revealTiming } from "./reveal";
+import { Keyboard } from "./keyboard";
+import { Button } from "@/components/ui/button";
 import { Logo } from "./logo";
 
-type Janela = "ajuda" | "estatisticas" | "configuracoes" | "caminho" | null;
-type Situacao = "carregando" | "pronto" | "falha" | "offline";
-type Aviso = { icone: LucideIcon; texto: string; erro?: boolean };
+type DialogName = "help" | "stats" | "settings" | "path" | null;
+type LoadStatus = "loading" | "ready" | "failed" | "offline";
+type Notice = { icon: LucideIcon; text: string; error?: boolean };
 
-export function Jogo() {
-  const { partida, digitadas, aoVivo, tema, reduzir, digitar, apagar, desfazer } = useJogo();
-  const [situacao, setSituacao] = useState<Situacao>("carregando");
-  const [janela, setJanela] = useState<Janela>(null);
-  const [novo, setNovo] = useState<Desafio | null>(null);
-  const [celebrou, setCelebrou] = useState(false);
-  const [aviso, setAviso] = useState<Aviso | null>(null);
-  const dicionario = useRef<Dicionario | null>(null);
+const motionPreference = "(prefers-reduced-motion: reduce)";
+function subscribeMotion(update: () => void) {
+  const media = window.matchMedia(motionPreference);
+  media.addEventListener("change", update);
+  return () => media.removeEventListener("change", update);
+}
 
-  const carregar = useCallback(async () => {
-    const jogo = useJogo.getState;
+export function Game() {
+  const systemReduced = useSyncExternalStore(subscribeMotion, () => window.matchMedia(motionPreference).matches, () => false);
+  const { game, current, cursor, live, theme, reduceMotion, typeLetter, erase, select } = useGame();
+  const reduced = reduceMotion || systemReduced;
+  const [status, setStatus] = useState<LoadStatus>("loading");
+  const [dialogName, setDialogName] = useState<DialogName>(null);
+  const [newChallenge, setNewChallenge] = useState<Challenge | null>(null);
+  const [celebrated, setCelebrated] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const dictionary = useRef<Dictionary | null>(null);
+
+  const load = useCallback(async () => {
+    const getGame = useGame.getState;
     try {
-      dicionario.current ??= criarDicionario(await buscarPalavras());
-      let desafio: Desafio;
+      dictionary.current ??= createDictionary(await fetchWords());
+      let challenge: Challenge;
       try {
-        desafio = await buscarDesafio();
+        challenge = await fetchChallenge();
       } catch (e) {
-        // Sem servidor, a partida salva de hoje continua valendo.
-        const salvo = jogo().partida?.desafio;
-        if (salvo?.data !== dataDeBrasilia(new Date())) throw e;
-        desafio = salvo;
+        const saved = getGame().game?.challenge;
+        if (saved?.date !== brasiliaDate(new Date())) throw e;
+        challenge = saved;
       }
-      const p = jogo().partida;
-      const emJogo = jogo().digitadas.length > 0 || jogo().aoVivo;
-      if (emJogo && p?.desafio.data === desafio.data) return;
-      // Virou o dia no meio de uma partida: avisa em vez de apagar.
-      if (emJogo && p && p.jogadas.length > 0 && !p.concluida) return setNovo(desafio);
-      jogo().iniciar(desafio);
-      setCelebrou(false);
-      setNovo(null);
-      setSituacao("pronto");
+      const p = getGame().game;
+      const inProgress = getGame().typed.length > 0 || getGame().live;
+      setStatus("ready");
+      if (inProgress && p?.challenge.date === challenge.date) return;
+      if (inProgress && p && (p.moves.length > 0 || getGame().current !== null) && !p.completed) return setNewChallenge(challenge);
+      getGame().start(challenge);
+      setCelebrated(false);
+      setNewChallenge(null);
     } catch {
-      setSituacao((s) => (s === "pronto" ? s : navigator.onLine ? "falha" : "offline"));
+      if (getGame().game?.challenge.date !== brasiliaDate(new Date()) || !dictionary.current) {
+        setStatus(navigator.onLine ? "failed" : "offline");
+      }
     }
   }, []);
 
   useEffect(() => {
-    void Promise.resolve(useJogo.persist.rehydrate()).then(async () => {
-      await carregar();
-      if (!useJogo.getState().viuAjuda) setJanela("ajuda");
+    const onSaveFailure = () => setNotice({ icon: CircleAlert, text: "Não foi possível salvar. Se fechar a página, você pode perder a partida.", error: true });
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === "salto" && event.newValue) void useGame.persist.rehydrate();
+    };
+    window.addEventListener("salto-save-failed", onSaveFailure);
+    window.addEventListener("storage", onStorage);
+    void Promise.resolve(useGame.persist.rehydrate()).then(async () => {
+      await load();
+      if (!useGame.getState().seenHelp) setDialogName("help");
     });
-    const voltou = () => { if (document.visibilityState === "visible") void carregar(); };
-    const caiu = () => setAviso({ icone: WifiOff, texto: "Sem internet. Seu jogo está salvo." });
-    document.addEventListener("visibilitychange", voltou);
-    window.addEventListener("offline", caiu);
+    const onVisibilityChange = () => { if (document.visibilityState === "visible") void load(); };
+    const onOffline = () => setNotice({ icon: WifiOff, text: "Você está sem internet." });
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("offline", onOffline);
+    window.addEventListener("online", load);
     if (process.env.NODE_ENV === "production") navigator.serviceWorker?.register("/sw.js").catch(() => {});
     return () => {
-      document.removeEventListener("visibilitychange", voltou);
-      window.removeEventListener("offline", caiu);
+      window.removeEventListener("salto-save-failed", onSaveFailure);
+      window.removeEventListener("storage", onStorage);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("online", load);
     };
-  }, [carregar]);
+  }, [load]);
 
   useEffect(() => {
-    if (situacao === "carregando") return;
-    document.documentElement.dataset.tema = tema;
-    document.documentElement.dataset.reduzir = reduzir ? "sim" : "nao";
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", tema === "ardosia" ? "#293548" : "#f8f5ec");
-  }, [tema, reduzir, situacao]);
+    if (status === "loading") return;
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.reduceMotion = reduceMotion ? "true" : "false";
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "slate" ? "#293548" : "#f8f5ec");
+  }, [theme, reduceMotion, status]);
 
   useEffect(() => {
-    if (!aviso) return;
-    const id = setTimeout(() => setAviso(null), 3000);
+    if (!notice || dialogName || status === "loading") return;
+    const id = setTimeout(() => setNotice(null), 3000);
     return () => clearTimeout(id);
-  }, [aviso]);
+  }, [notice, dialogName, status]);
 
-  const concluida = partida?.concluida ?? false;
-  const letras = partida?.desafio.origem.length ?? 5;
+  const completed = game?.completed ?? false;
+  const revealDuration = game && completed && live
+    ? revealTiming(game.moves.at(-2)?.word ?? game.challenge.source, game.challenge.target, reduced).revealDuration
+    : 0;
   useEffect(() => {
-    if (!concluida || !aoVivo) return;
-    const id = setTimeout(() => setCelebrou(true), tempoDeRevelar(letras) * 1000 + 1000);
+    if (!completed || !live || celebrated) return;
+    if (!revealDuration) return setCelebrated(true);
+    // The final lock starts halfway through the last flip.
+    const end = revealDuration + Math.max(0, lockDuration - flipDuration / 2);
+    const id = setTimeout(() => setCelebrated(true), end * 1000);
     return () => clearTimeout(id);
-  }, [concluida, aoVivo, letras]);
+  }, [completed, live, celebrated, revealDuration]);
 
-  const confirmar = useCallback(() => {
-    if (dicionario.current) useJogo.getState().confirmar(dicionario.current);
+  const submit = useCallback(() => {
+    if (dictionary.current) useGame.getState().submit(dictionary.current);
   }, []);
 
-  const jogando = situacao === "pronto" && !concluida;
+  const playing = status === "ready" && !completed && !newChallenge;
+  const date = game?.challenge.date;
   useEffect(() => {
-    if (!jogando) return;
-    const tecla = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
+    if (!playing || !date) return;
+    const id = setTimeout(load, timeUntilMidnight(date, Date.now()));
+    return () => clearTimeout(id);
+  }, [playing, date, load]);
+  const focusLetter = useCallback(() => {
+    const { cursor } = useGame.getState();
+    document.querySelector<HTMLButtonElement>(`[data-letter="${cursor}"]`)?.focus({ preventScroll: true });
+  }, []);
+
+  useEffect(() => {
+    if (playing && !dialogName) focusLetter();
+  }, [playing, dialogName, game?.moves, cursor, focusLetter]);
+
+  useEffect(() => {
+    if (!playing || dialogName) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.isComposing || e.defaultPrevented) return;
+      const tile = e.target instanceof HTMLElement && e.target.hasAttribute("data-letter");
       if (e.key === "Enter") {
-        // Com o foco num botão, o Enter é do botão.
-        if (!e.repeat && !(e.target instanceof HTMLButtonElement)) confirmar();
-      } else if (e.key === "Backspace") {
-        apagar();
+        if (!tile && e.target !== document.body) return;
+        e.preventDefault();
+        if (!e.repeat) submit();
+      } else if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) {
+        e.preventDefault();
+        const { cursor, typed } = useGame.getState();
+        const next = e.key === "Home" ? 0 : e.key === "End" ? typed.length - 1
+          : cursor + (e.key === "ArrowRight" ? 1 : -1);
+        select((next + typed.length) % typed.length);
+        focusLetter();
+      } else if (e.key === "Backspace" || e.key === "Delete") {
+        e.preventDefault();
+        erase();
+        focusLetter();
       } else if (e.key.length === 1) {
-        const letra = normalizar(e.key);
-        if (/^[A-Z]$/.test(letra)) digitar(letra);
+        const letter = normalizeWord(e.key);
+        if (/^[A-Z]$/.test(letter)) {
+          typeLetter(letter);
+          focusLetter();
+        }
       }
     };
-    window.addEventListener("keydown", tecla);
-    return () => window.removeEventListener("keydown", tecla);
-  }, [jogando, confirmar, apagar, digitar]);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [playing, dialogName, submit, erase, typeLetter, select, focusLetter]);
 
-  const compartilhar = async () => {
-    if (!partida) return;
-    const texto = textoParaCompartilhar(partida.desafio, partida.jogadas, location.origin);
+  const share = async () => {
+    if (!game) return;
+    const text = shareText(game.challenge, game.moves, location.origin);
     try {
-      if (navigator.share && matchMedia("(pointer: coarse)").matches) return await navigator.share({ text: texto });
-      await navigator.clipboard.writeText(texto);
-      setAviso({ icone: Check, texto: "Resultado copiado." });
+      if (navigator.share && matchMedia("(pointer: coarse)").matches) return await navigator.share({ text: text });
+      await navigator.clipboard.writeText(text);
+      setNotice({ icon: Check, text: "Resultado copiado." });
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") return;
-      setAviso({ icone: CircleAlert, texto: "Não deu para copiar. Tente de novo.", erro: true });
+      setNotice({ icon: CircleAlert, text: "Não deu para copiar. Tente de novo.", error: true });
     }
   };
 
-  const fecharAjuda = () => {
-    useJogo.getState().fecharAjuda();
-    setJanela(null);
+  const closeHelp = () => {
+    useGame.getState().closeHelp();
+    setDialogName(null);
   };
-  const fechar = (qual: Janela) => () => setJanela((j) => (j === qual ? null : j));
+  const closeDialog = (which: DialogName) => () => setDialogName((j) => (j === which ? null : j));
 
-  let conteudo;
-  if (situacao === "carregando") {
-    conteudo = (
-      <div role="status" aria-label="Carregando" className="m-auto flex gap-1.5">
-        {[0, 1, 2, 3, 4].map((i) => <span key={i} className="size-(--lado) animate-pulse rounded-lg bg-peca motion-reduce:animate-none" />)}
-      </div>
-    );
-  } else if (situacao !== "pronto" || !partida) {
-    const semRede = situacao === "offline";
-    conteudo = (
-      <Estado
-        icone={semRede ? WifiOff : CircleAlert}
-        titulo={semRede ? "Você está sem internet" : "O desafio não carregou"}
-        texto={semRede ? "Conecte-se para jogar hoje." : "Tente de novo em alguns segundos."}
-        botao="Tentar de novo"
-        acao={() => void carregar()}
+  let content;
+  if (status === "loading") {
+    content = <LoadingWord />;
+  } else if (status !== "ready" || !game) {
+    const offline = status === "offline";
+    content = (
+      <State
+        icon={offline ? WifiOff : CircleAlert}
+        title={offline ? "Você está sem internet" : "O desafio não carregou"}
+        text={offline ? "Conecte-se para jogar hoje." : "Tente de novo em alguns segundos."}
+        button="Tentar de novo"
+        action={() => void load()}
       />
     );
-  } else if (novo) {
-    conteudo = (
-      <Estado icone={CalendarDays} titulo="Tem desafio novo" texto="O de ontem já terminou." botao="Jogar o de hoje"
-        acao={() => { useJogo.getState().iniciar(novo); setNovo(null); }} />
+  } else if (newChallenge) {
+    content = (
+      <State icon={CalendarDays} title="Tem desafio novo" text="O de ontem já terminou." button="Jogar o de hoje"
+        action={() => { useGame.getState().start(newChallenge); setNewChallenge(null); }} />
     );
-  } else if (concluida && (!aoVivo || celebrou)) {
-    const props = { desafio: partida.desafio, jogadas: partida.jogadas, compartilhar, aoVirar: carregar };
-    conteudo = aoVivo
-      ? <Vitoria {...props} verEstatisticas={() => setJanela("estatisticas")} />
-      : <Concluido {...props} verCaminho={() => setJanela("caminho")} />;
+  } else if (completed && (!live || celebrated)) {
+    const props = { challenge: game.challenge, moves: game.moves, share, onDayChange: load };
+    content = live
+      ? <Victory {...props} reduced={reduced} showStats={() => setDialogName("stats")} />
+      : <Completed {...props} showPath={() => setDialogName("path")} />;
   } else {
-    const turnos = partida.jogadas.length;
-    const podeDesfazer = !concluida && caminhoAtual(partida.desafio.origem, partida.jogadas).length > 1;
-    conteudo = (
-      <div className="mx-auto flex min-h-0 w-full max-w-130 flex-1 flex-col pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] max-sm:baixa:pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-        <Tabuleiro />
-        <div className="flex shrink-0 items-center justify-between px-4 pt-3 pb-3.5 sm:px-0 baixa:py-2">
-          <p aria-live="polite" className="flex items-baseline gap-1.5">
-            <span className="text-xl font-semibold">{turnos}</span>
-            <span className="text-secundario">{turnos === 1 ? "turno" : "turnos"}</span>
+    const turns = game.moves.length;
+    content = (
+      <div className="mx-auto flex min-h-0 w-full max-w-130 flex-1 flex-col pt-[8px] pb-[max(16px,env(safe-area-inset-bottom))] compact:pb-[max(8px,env(safe-area-inset-bottom))]">
+        <Board reduced={reduced} />
+        <div className="flex shrink-0 items-center justify-center px-4 pt-[12px] pb-[14px] sm:px-0 compact:py-[8px]">
+          <p aria-live="polite" className="flex items-baseline gap-1.5 text-[min(1rem,6vw)]">
+            <span className="text-[min(1.25rem,7vw)] font-semibold">{turns.toLocaleString("pt-BR")}</span>
+            <span className="text-secondary">{turns === 1 ? "turno" : "turnos"}</span>
           </p>
-          <Botao tipo="secundario" icone={Undo2} disabled={!podeDesfazer} onClick={desfazer}>Desfazer</Botao>
         </div>
-        <Teclado
-          vazia={concluida || !digitadas.some(Boolean)}
-          pronta={!concluida && digitadas.every(Boolean)}
-          digitar={digitar}
-          apagar={apagar}
-          confirmar={confirmar}
+        <Keyboard
+          empty={completed || current === null}
+          ready={!completed && current !== null}
+          typeLetter={(letter) => { typeLetter(letter); focusLetter(); }}
+          erase={() => { erase(); focusLetter(); }}
+          submit={() => { submit(); focusLetter(); }}
         />
       </div>
     );
   }
 
   return (
-    <MotionConfig reducedMotion={reduzir ? "always" : "user"}>
-      <div className="flex h-dvh min-h-130 flex-col">
-        <header className="flex h-16 shrink-0 items-center justify-between border-b border-linha pr-2 pl-4 baixa:h-12">
-          <Logo />
-          <nav aria-label="Menu" className="flex">
-            <BotaoIcone icone={CircleQuestionMark} rotulo="Como jogar" onClick={() => setJanela("ajuda")} />
-            <BotaoIcone icone={ChartColumn} rotulo="Estatísticas" onClick={() => setJanela("estatisticas")} />
-            <BotaoIcone icone={Settings} rotulo="Configurações" onClick={() => setJanela("configuracoes")} />
-          </nav>
+    <MotionConfig reducedMotion={reduced ? "always" : "never"}>
+      <div className="flex h-dvh min-h-[520px] flex-col">
+        <header className="flex h-[64px] shrink-0 items-center justify-between border-b border-divider compact:h-[48px]">
+          <div className="mx-auto flex w-full max-w-130 items-center justify-between pr-[8px] pl-[16px] sm:px-0">
+            <Logo />
+            <nav aria-label="Menu" className="flex">
+              <Button size="icon" icon={CircleQuestionMark} aria-label="Como jogar" onClick={() => setDialogName("help")} />
+              <Button size="icon" icon={ChartColumn} aria-label="Estatísticas" onClick={() => setDialogName("stats")} />
+              <Button size="icon" icon={Settings} aria-label="Configurações" onClick={() => setDialogName("settings")} />
+            </nav>
+          </div>
         </header>
-        <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">{conteudo}</main>
+        <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">{content}</main>
       </div>
 
-      <Ajuda aberto={janela === "ajuda"} aoFechar={fecharAjuda} />
-      <Estatisticas aberto={janela === "estatisticas"} aoFechar={fechar("estatisticas")} />
-      <Configuracoes aberto={janela === "configuracoes"} aoFechar={fechar("configuracoes")} />
-      {partida && <Caminho aberto={janela === "caminho"} aoFechar={fechar("caminho")} desafio={partida.desafio} jogadas={partida.jogadas} />}
+      <Help open={dialogName === "help"} onClose={closeHelp} />
+      <Statistics open={dialogName === "stats"} onClose={closeDialog("stats")} />
+      <SettingsDialog open={dialogName === "settings"} onClose={closeDialog("settings")} />
+      {game && <PathDialog open={dialogName === "path"} onClose={closeDialog("path")} challenge={game.challenge} moves={game.moves} />}
 
       <div role="status" className="pointer-events-none fixed inset-x-0 top-20 z-10 flex justify-center px-4">
         <AnimatePresence>
-          {aviso && (
+          {notice && (
             <motion.div
-              initial={{ opacity: 0, y: -8 }}
+              initial={{ opacity: 0, y: reduced ? 0 : -8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className={`flex items-center gap-3 rounded-lg border bg-papel px-4 py-3 font-medium shadow-[0_6px_20px_rgb(18_20_22/0.12)] ${aviso.erro ? "border-erro" : "border-linha"}`}
+              className={`flex items-center gap-3 rounded-lg border bg-paper px-4 py-3 font-medium shadow-[0_6px_20px_rgb(18_20_22/0.12)] ${notice.error ? "border-error" : "border-divider"}`}
             >
-              <aviso.icone size={20} aria-hidden className={aviso.erro ? "text-erro" : "text-foco"} />
-              {aviso.texto}
+              <notice.icon size={20} aria-hidden className={notice.error ? "text-error" : "text-focus"} />
+              {notice.text}
             </motion.div>
           )}
         </AnimatePresence>
@@ -224,15 +274,15 @@ export function Jogo() {
   );
 }
 
-function Estado({ icone: Icone, titulo, texto, botao, acao }: { icone: LucideIcon; titulo: string; texto: string; botao: string; acao: () => void }) {
+function State({ icon: Icon, title, text, button, action }: { icon: LucideIcon; title: string; text: string; button: string; action: () => void }) {
   return (
     <section className="m-auto flex w-full max-w-70 flex-col items-center gap-5 text-center">
-      <Icone size={32} aria-hidden className="text-secundario" />
+      <Icon size={32} aria-hidden className="text-secondary" />
       <div className="flex flex-col gap-1">
-        <h1 className="text-xl leading-7 font-semibold">{titulo}</h1>
-        <p className="text-secundario">{texto}</p>
+        <h1 className="text-xl leading-7 font-semibold">{title}</h1>
+        <p className="text-secondary">{text}</p>
       </div>
-      <Botao onClick={acao}>{botao}</Botao>
+      <Button onClick={action}>{button}</Button>
     </section>
   );
 }

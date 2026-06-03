@@ -2,30 +2,31 @@
 import { CornerDownLeft, Delete } from "lucide-react";
 import type { ComponentProps } from "react";
 
-function Tecla({ className = "", pronta, ...resto }: ComponentProps<"button"> & { pronta?: boolean }) {
+function Key({ className = "", ready, ...rest }: ComponentProps<"button"> & { ready?: boolean }) {
   return (
     <button
       type="button"
-      // Sem isto, o foco iria para a tecla e o Enter físico repetiria a letra.
+      tabIndex={-1}
+      // Keep focus off virtual keys so pressing Enter cannot repeat a letter.
       onMouseDown={(e) => e.preventDefault()}
-      {...resto}
-      className={`grid h-14.5 place-items-center rounded-lg border text-xl font-semibold transition-transform duration-75 select-none active:scale-95 disabled:opacity-40 baixa:h-12 ${pronta ? "border-foco bg-foco text-sobre-foco" : "border-peca bg-peca hover:border-secundario active:bg-linha"} ${className}`}
+      {...rest}
+      className={`virtual-key grid h-[58px] place-items-center rounded-lg border text-[min(1.25rem,6.25vw)] font-semibold transition-transform duration-75 select-none active:scale-95 disabled:opacity-40 compact:h-[48px] ${ready ? "border-focus bg-focus text-on-focus" : "border-tile bg-tile hover:border-secondary active:bg-divider"} ${className}`}
     />
   );
 }
 
-export function Teclado({ vazia, pronta, digitar, apagar, confirmar }: {
-  vazia: boolean; pronta: boolean; digitar: (l: string) => void; apagar: () => void; confirmar: () => void;
+export function Keyboard({ empty, ready, typeLetter, erase, submit }: {
+  empty: boolean; ready: boolean; typeLetter: (l: string) => void; erase: () => void; submit: () => void;
 }) {
-  const letra = (l: string) => <Tecla key={l} onClick={() => digitar(l)}>{l}</Tecla>;
+  const letter = (l: string) => <Key key={l} onClick={() => typeLetter(l)}>{l}</Key>;
   return (
-    <div role="group" aria-label="Teclado" className="grid w-full grid-cols-10 gap-x-1 gap-y-1.5 px-1.5 sm:px-0">
-      {[..."QWERTYUIOPASDFGHJKL"].map(letra)}
-      <Tecla aria-label="Apagar" disabled={vazia} onClick={apagar}><Delete size={24} aria-hidden /></Tecla>
-      {[..."ZXCVBNM"].map(letra)}
-      <Tecla aria-label="Enter" className="col-span-3" pronta={pronta} disabled={!pronta} onClick={confirmar}>
+    <div role="group" aria-label="Teclado virtual" className="grid w-full grid-cols-10 gap-x-[4px] gap-y-[6px] px-[6px] sm:px-0">
+      {[..."QWERTYUIOPASDFGHJKL"].map(letter)}
+      <Key aria-label="Apagar" disabled={empty} onClick={erase}><Delete size={24} aria-hidden /></Key>
+      {[..."ZXCVBNM"].map(letter)}
+      <Key aria-label="Enter" className="col-span-3" ready={ready} disabled={!ready} onClick={submit}>
         <CornerDownLeft size={24} aria-hidden />
-      </Tecla>
+      </Key>
     </div>
   );
 }

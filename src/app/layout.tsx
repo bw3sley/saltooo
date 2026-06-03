@@ -12,14 +12,13 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { viewportFit: "cover", themeColor: "#f8f5ec" };
 
-// Aplica o tema salvo antes da primeira pintura.
-const temaSalvo = `try{var s=JSON.parse(localStorage.getItem("salto")).state;document.documentElement.dataset.tema=s.tema;if(s.reduzir)document.documentElement.dataset.reduzir="sim"}catch(e){}`;
+const savedTheme = `try{var s=JSON.parse(localStorage.getItem("salto")).state;document.documentElement.dataset.theme=s.theme==="slate"||s.tema==="ardosia"?"slate":"ivory";if(s.reduceMotion||s.reduzir)document.documentElement.dataset.reduceMotion="true"}catch(e){}`;
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-BR" className={manrope.variable} suppressHydrationWarning>
       <body>
-        <script dangerouslySetInnerHTML={{ __html: temaSalvo }} />
+        <script dangerouslySetInnerHTML={{ __html: savedTheme }} />
         {children}
       </body>
     </html>

@@ -1,17 +1,17 @@
-# Desafios e dicionário
+# Challenges and dictionary
 
-## Calendário
+## Schedule
 
-Em `challenges.ts`, cada entrada contém origem, destino e mínimo de turnos. As duas palavras têm o mesmo tamanho, de quatro a seis letras. A posição na lista define o dia a partir de `INICIO`. A lista recomeça ao final e o número do desafio continua crescendo. Reordenar a lista ou mudar a data inicial altera a correspondência com as partidas salvas.
+Each entry in `challenges.ts` contains a starting word, a target word, and the minimum number of turns. Both words must have the same length, from four to six letters. Each entry's position in the list determines its date, starting from `START_DATE`. The list repeats when it ends, and the challenge number keeps increasing. Reordering the list or changing the start date affects how challenges map to saved games.
 
-## Verificar uma alteração
+## Verify a change
 
-1. Use `menorCaminho` de `../utils/game.ts` com o dicionário do jogo. Cada troca altera uma letra e preserva todos os acertos. O mínimo é o número de palavras no caminho menos um.
-2. Confira se há uma solução com palavras conhecidas. A busca também aceita grafias raras.
-3. Rode `npm test` na raiz. O teste em `../utils/game.spec.ts` verifica os mínimos, a quantidade de pares e o reinício do ciclo. Ao ampliar o lote, revise também os casos que dependem do tamanho dele.
+1. Run `shortestPath` from `../utils/game.ts` with the game dictionary. Each move changes one letter and preserves all correct letters in their positions. The minimum number of turns equals the number of words in the path minus one.
+2. Check that players can solve the challenge using familiar words. The search also accepts rare spellings.
+3. Run `npm test` from the project root. The test in `../utils/game.spec.ts` checks the minimum turn counts, the number of pairs, and when the cycle restarts. When adding pairs, also review cases that depend on the size of the list.
 
-## Regenerar o dicionário
+## Regenerate the dictionary
 
-Na raiz, rode `node scripts/build-dictionary.mjs <pasta>` com os arquivos externos `lexico`, `conjugacoes` e `icf` de [fserb/pt-br](https://github.com/fserb/pt-br) na mesma pasta. O comando sobrescreve `public/words.txt`. Preserve `public/words.license.txt`.
+Place the external files `lexico`, `conjugacoes`, and `icf` from [fserb/pt-br](https://github.com/fserb/pt-br) in the same folder. From the project root, run `node scripts/build-dictionary.mjs <folder>`. The command overwrites `public/words.txt`. Preserve `public/words.license.txt`.
 
-O gerador escolhe uma grafia por chave sem acentos. Altere os filtros no gerador e confira a diferença na lista gerada. Repita a verificação de todos os mínimos, pois uma palavra nova pode encurtar vários caminhos.
+The generator selects one spelling per accent-free key. Change the filters in the generator and review the diff for the generated list. Recheck every minimum turn count because one new word can shorten several paths.

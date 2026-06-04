@@ -1,30 +1,30 @@
 # Salto
 
-Jogo solo de palavras em português brasileiro. Todos recebem o mesmo desafio à meia-noite de Brasília. O progresso fica no navegador.
+Salto is a single-player word game in Brazilian Portuguese. Everyone gets the same challenge at midnight Brasília time. The browser stores each player's progress.
 
-## Ambiente
+## Setup
 
-Use npm. Em um checkout novo, rode `npm ci`. Use `npm run dev` para desenvolvimento e `npm start` para servir o resultado de `npm run build`.
+Use npm. Run `npm ci` in a fresh checkout. Use `npm run dev` for development and `npm start` to serve the output of `npm run build`.
 
-## Organização
+## Project structure
 
-- Use nomes em inglês, em `kebab-case` minúsculo, para arquivos e pastas. Preserve os nomes convencionais dos guias de agentes e design. Mantenha a interface em português brasileiro.
-- Use exports nomeados nos módulos da aplicação. Os arquivos especiais do Next.js seguem as convenções do framework.
-- Use `./` na mesma pasta e `@/` para atravessar pastas. O alias aponta para `src/` em `tsconfig.json` e `vitest.config.ts`.
-- Mantenha as páginas e rotas em `src/app/`. A rota dinâmica `GET /api/challenge` entrega apenas o desafio do dia. A lista em `src/constants/challenges.ts` fica fora do código do cliente.
-- Centralize as requisições em `src/http/game.ts`. A lógica de partida em `src/utils/game.ts` deve continuar executável sem React, navegador ou rede.
-- O estado em `src/stores/game-store.ts` usa Zustand e Immer. Antes de alterar a chave `salto` ou os campos persistidos, confira a leitura inicial do tema em `src/app/layout.tsx` e a reidratação em `src/components/game.tsx`. Preserve as partidas salvas.
+- Use English names in lowercase `kebab-case` for files and folders. Keep the conventional filenames for agent and design guides. Keep the UI in Brazilian Portuguese.
+- Use named exports in application modules. Follow framework conventions for special Next.js files.
+- Use `./` for imports within the same folder and `@/` for imports across folders. The alias points to `src/` in both `tsconfig.json` and `vitest.config.ts`.
+- Keep pages and routes in `src/app/`. The dynamic route `GET /api/challenge` returns only today's challenge. Keep the list in `src/constants/challenges.ts` out of client code.
+- Centralize requests in `src/http/game.ts`. Game logic in `src/utils/game.ts` must run without React, a browser, or network access.
+- The store in `src/stores/game-store.ts` uses Zustand and Immer. Before changing the `salto` key or any persisted fields, check how `src/app/layout.tsx` reads the initial theme and how `src/components/game.tsx` rehydrates the store. Preserve saved games.
 
-## Guias locais
+## Local guides
 
-- [Componentes](src/components/AGENTS.md) cobre a divisão entre interface genérica e jogo, teclado e modais. Leia também [DESIGN.md](DESIGN.md) ao alterar a interface.
-- [Desafios](src/constants/AGENTS.md) explica como atualizar o calendário e regenerar o dicionário.
+- [Components](src/components/AGENTS.md) covers how to separate shared UI from game components, handle keyboard input, and work with modals. Also read [DESIGN.md](DESIGN.md) when changing the UI.
+- [Challenges](src/constants/AGENTS.md) explains how to update the schedule and regenerate the dictionary.
 
-## Verificação
+## Verification
 
-Rode `npm test`, `npm run typecheck` e `npm run build`. Mantenha os testes Vitest junto do código, com o sufixo `.spec.ts`. Para mudanças no cache, teste também a versão de produção. O registro de `public/sw.js` só ocorre nela.
+Run `npm test`, `npm run typecheck`, and `npm run build`. Keep Vitest tests alongside the code they cover and use the `.spec.ts` suffix. For cache changes, also test the production build. The app registers `public/sw.js` only in production.
 
-Atualize o guia correspondente quando mudar uma convenção. Mantenha `CLAUDE.md` apenas com a importação deste arquivo.
+Update the relevant guide when changing a convention. Keep `CLAUDE.md` limited to an import of this file.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

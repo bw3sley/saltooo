@@ -1,14 +1,14 @@
-# Componentes
+# Components
 
-## Interface compartilhada
+## Shared UI
 
-- Coloque os componentes básicos em `ui/`, um por arquivo. Use `button.tsx` para ações com texto, `icon-button.tsx` para ações só com ícone e `modal.tsx` para diálogos.
-- Use `ComponentProps<"button">` para preservar as propriedades nativas. Forneça um rótulo acessível a cada botão de ícone. O modal usa `<dialog>` e sincroniza o fechamento nativo com o estado do jogo.
-- Mantenha o logo e tudo que conhece palavras, turnos ou o estado da partida fora de `ui/`. Use os tokens e as regras visuais de [DESIGN.md](../../DESIGN.md).
+- Keep shared controls in `ui/`. Use `Button` from `button.tsx` for text actions and `size="icon"` with an accessible `aria-label` for icon actions. Preserve native button props.
+- Compose controlled Radix dialogs in `dialogs.tsx`. Keep game state in sync through `onOpenChange`.
+- Keep the logo and any components that depend on words, turns, or game state outside `ui/`. Follow the design tokens and visual rules in [DESIGN.md](../../DESIGN.md).
 
-## Interação
+## Interaction
 
-- O teclado físico de `game.tsx` e o virtual de `keyboard.tsx` usam as mesmas ações. Ignore atalhos do jogo com um diálogo aberto. Quando um botão tem foco, Enter pertence a ele.
-- Preserve o tratamento de `onMouseDown` nas teclas virtuais. Sem ele, um clique seguido de Enter pode repetir a letra.
-- Em `board.tsx`, o cursor e os índices de erro contam apenas posições editáveis. Use `montarLinha` para incluir as travas na exibição. Mantenha a transição da vitória sincronizada com `tempoDeRevelar`.
-- Mostre o histórico completo em Meu caminho. Para recuperar a palavra atual após desfazer, use `caminhoAtual`. A volta permanece no histórico e custa um turno.
+- The physical keyboard in `game.tsx` and the virtual keyboard in `keyboard.tsx` share the same actions. Ignore game shortcuts while a dialog is open. Enter confirms a change on the active tile and activates other focused controls normally. Only the selected tile is in the tab order. Arrow keys skip locked letters. Return focus to the tile after closing a dialog.
+- Keep the `onMouseDown` handler on virtual keys. Without it, clicking a key and then pressing Enter can repeat the letter.
+- In `board.tsx`, the cursor and error indices count only editable positions. Use `buildRow` to include locked letters in the displayed row. Keep the victory transition in sync with `revealDuration`.
+- Show the full history in “Meu caminho”. Use `currentPath` to get the current word after an undo. Undoing a move costs one turn and stays in the history.

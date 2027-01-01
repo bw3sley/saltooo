@@ -6,7 +6,7 @@ export function Logo() {
         <path d="M42 34H56A5 5 0 0 1 61 39V53A5 5 0 0 1 56 58H42A5 5 0 0 1 37 53V39A5 5 0 0 1 42 34Z" fill="var(--correct)" />
         <path d="M15 24C20 5 44 5 49 24" stroke="var(--ink)" strokeWidth="7" strokeLinecap="round" />
       </svg>
-      <span className="title text-[26px] leading-tight font-bold">SALTO</span>
+      <span className="title text-[26px] leading-tight font-bold">SALTOOO</span>
     </span>
   );
 }

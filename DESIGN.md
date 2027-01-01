@@ -2,7 +2,7 @@
 
 ## Product
 
-Salto is a free daily word game for one player in Brazilian Portuguese. On the main screen, players change one letter at a time to reach the target word in as few turns as possible. Every intermediate word must be valid.
+Saltooo is a free daily word game for one player in Brazilian Portuguese. On the main screen, players change one letter at a time to reach the target word in as few turns as possible. Every intermediate word must be valid.
 
 Everyone gets the same challenge each day at midnight Brasília time. Each pair consists of two words related in meaning and equal in length, with 4 to 6 letters each. The initial selection favors solutions that take 4 to 8 turns.
 
@@ -16,7 +16,7 @@ Aim for a calm, elegant, precise feel. Use whitespace and typography to draw att
 
 ## Brand
 
-Place the Salto symbol beside the uppercase wordmark SALTO. Keep Ponte nova as an alternative in 03 · Drafts. The preferred domain is salto.ooo. Availability is unconfirmed. Use Manrope throughout.
+Place the Salto symbol beside the uppercase wordmark SALTOOO. Keep Ponte nova as an alternative in 03 · Drafts. The preferred domain is salto.ooo. Availability is unconfirmed. Use Manrope throughout.
 
 | Role | Ivory (default) | Slate (optional) |
 | --- | --- | --- |
